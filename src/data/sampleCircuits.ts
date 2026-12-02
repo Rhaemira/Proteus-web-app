@@ -1097,6 +1097,204 @@ export const FLIPFLOP_LAB_SAMPLE: SchematicProject = {
   ],
 };
 
+export const COUNTER_7408_PHOTO_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Mod-10 Binary Counter (7408 + JKFF)',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    // Power, 10k vertical pull-up resistor R1, SPST Switch, Ground (matching photo 1)
+    { id: 'p1-vcc1', deviceType: 'POWER', reference: 'VCC1', value: '+5V', x: -3500, y: -2400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'p1-r1', deviceType: 'RES', reference: 'R1', value: '10k', x: -3500, y: -1800, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: 'p1-sw1', deviceType: 'SWITCH', reference: 'SW1', value: 'SPST', x: -4000, y: -1400, rotation: 0, mirrorX: false, mirrorY: false, state: { closed: false }, hideReference: true, hideValue: true },
+    { id: 'p1-gnd1', deviceType: 'GROUND', reference: 'GND1', value: 'GND', x: -4500, y: -1000, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // Clock pulse generator
+    { id: 'p1-clk', deviceType: 'DCLOCK', reference: 'CLK1', value: '1Hz', x: -2400, y: -900, rotation: 0, mirrorX: false, mirrorY: false, state: { frequencyHz: 1 }, hideReference: true, hideValue: true },
+
+    // 4x JKFF Flip-Flops (U1..U4)
+    { id: 'p1-u1', deviceType: 'JKFF', reference: 'U1', value: 'JKFF', x: -300, y: -1300, rotation: 0, mirrorX: false, mirrorY: false, state: { memory: { q: 0, qn: 1 } } },
+    { id: 'p1-u2', deviceType: 'JKFF', reference: 'U2', value: 'JKFF', x: -300, y: 0, rotation: 0, mirrorX: false, mirrorY: false, state: { memory: { q: 0, qn: 1 } } },
+    { id: 'p1-u3', deviceType: 'JKFF', reference: 'U3', value: 'JKFF', x: -300, y: 1300, rotation: 0, mirrorX: false, mirrorY: false, state: { memory: { q: 0, qn: 1 } } },
+    { id: 'p1-u4', deviceType: 'JKFF', reference: 'U4', value: 'JKFF', x: -300, y: 2600, rotation: 0, mirrorX: false, mirrorY: false, state: { memory: { q: 0, qn: 1 } } },
+
+    // 3x Vertical 7408 Synchronous Carry AND Gates (U5, U6, U7) pointing down
+    { id: 'p1-u5', deviceType: '7408', reference: 'U5', value: '7408', x: -3200, y: -500, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: 'p1-u6', deviceType: '7408', reference: 'U6', value: '7408', x: -3000, y: 700, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: 'p1-u7', deviceType: '7408', reference: 'U7', value: '7408', x: -2800, y: 1900, rotation: 90, mirrorX: false, mirrorY: false },
+
+    // U8 (74LS47), U9 (7408 Mod-10 Reset facing left), DS1 (7SEG-COM-ANODE) + VCC
+    { id: 'p1-u8', deviceType: '74LS47', reference: 'U8', value: '74LS47', x: 2400, y: -1100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'p1-u9', deviceType: '7408', reference: 'U9', value: '7408', x: 2400, y: 500, rotation: 180, mirrorX: false, mirrorY: false },
+    { id: 'p1-ds1', deviceType: '7SEG-COM-ANODE', reference: 'DS1', value: '7SEG-CA', x: 4200, y: -1100, rotation: 0, mirrorX: false, mirrorY: false, hideReference: true, hideValue: true },
+    { id: 'p1-vcc2', deviceType: 'POWER', reference: 'VCC2', value: '+5V', x: 4200, y: -2300, rotation: 0, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    // VCC1 -> R1.1, GND1 -> SW1.1, SW1.2 & R1.2 -> ENABLE bus
+    { id: 'pw1', points: [{ x: -3500, y: -2200 }, { x: -3500, y: -2100 }] },
+    { id: 'pw2', points: [{ x: -4500, y: -1200 }, { x: -4500, y: -1400 }, { x: -4300, y: -1400 }] },
+    { id: 'pw3', points: [{ x: -3700, y: -1400 }, { x: -3500, y: -1400 }, { x: -3300, y: -1400 }, { x: -1200, y: -1400 }, { x: -1200, y: -1700 }, { x: -900, y: -1700 }] },
+    { id: 'pw4', points: [{ x: -3500, y: -1500 }, { x: -3500, y: -1400 }] },
+    { id: 'pw5', points: [{ x: -1200, y: -1400 }, { x: -1200, y: -1500 }, { x: -900, y: -1500 }] },
+    { id: 'pw6', points: [{ x: -3300, y: -1400 }, { x: -3300, y: -900 }] },
+
+    // Shared Clock to U1..U4 CLK pins (-900, -900 / 400 / 1700 / 3000)
+    { id: 'pw7', points: [{ x: -2100, y: -900 }, { x: -1700, y: -900 }, { x: -900, y: -900 }] },
+    { id: 'pw8', points: [{ x: -1700, y: -900 }, { x: -1700, y: 3000 }, { x: -900, y: 3000 }] },
+    { id: 'pw9', points: [{ x: -1700, y: 400 }, { x: -900, y: 400 }] },
+    { id: 'pw10', points: [{ x: -1700, y: 1700 }, { x: -900, y: 1700 }] },
+
+    // U5.Q (-3200, -100) -> U2.J/K & U6.B (-3100, 300)
+    { id: 'pw11', points: [{ x: -3200, y: -100 }, { x: -3200, y: 100 }, { x: -1200, y: 100 }, { x: -1200, y: -400 }, { x: -900, y: -400 }] },
+    { id: 'pw12', points: [{ x: -1200, y: -200 }, { x: -900, y: -200 }] },
+    { id: 'pw13', points: [{ x: -3100, y: 100 }, { x: -3100, y: 300 }] },
+
+    // U6.Q (-3000, 1100) -> U3.J/K & U7.B (-2900, 1500)
+    { id: 'pw14', points: [{ x: -3000, y: 1100 }, { x: -3000, y: 1300 }, { x: -1200, y: 1300 }, { x: -1200, y: 900 }, { x: -900, y: 900 }] },
+    { id: 'pw15', points: [{ x: -1200, y: 1100 }, { x: -900, y: 1100 }] },
+    { id: 'pw16', points: [{ x: -2900, y: 1300 }, { x: -2900, y: 1500 }] },
+
+    // U7.Q (-2800, 2300) -> U4.J/K
+    { id: 'pw17', points: [{ x: -2800, y: 2300 }, { x: -2800, y: 2400 }, { x: -1200, y: 2400 }, { x: -1200, y: 2200 }, { x: -900, y: 2200 }] },
+    { id: 'pw18', points: [{ x: -1200, y: 2400 }, { x: -900, y: 2400 }] },
+
+    // Q0 (U1.Q = 300, -1600) -> U8.A (1800, -1700) & U5.A (-3100, -900)
+    { id: 'pw19', points: [{ x: 300, y: -1600 }, { x: 1100, y: -1600 }, { x: 1100, y: -1700 }, { x: 1800, y: -1700 }] },
+    { id: 'pw20', points: [{ x: 1100, y: -1700 }, { x: 1100, y: -2100 }, { x: -3100, y: -2100 }, { x: -3100, y: -900 }] },
+
+    // Q1 (U2.Q = 300, -300) -> U8.B (1800, -1500), U6.A (-2900, 300), U9.B (2800, 400)
+    { id: 'pw21', points: [{ x: 300, y: -300 }, { x: 1300, y: -300 }, { x: 1300, y: -1500 }, { x: 1800, y: -1500 }] },
+    { id: 'pw22', points: [{ x: 800, y: -300 }, { x: 800, y: -600 }, { x: -2900, y: -600 }, { x: -2900, y: 300 }] },
+    { id: 'pw23', points: [{ x: 1300, y: -300 }, { x: 3200, y: -300 }, { x: 3200, y: 400 }, { x: 2800, y: 400 }] },
+
+    // Q2 (U3.Q = 300, 1000) -> U8.C (1800, -1300) & U7.A (-2700, 1500)
+    { id: 'pw24', points: [{ x: 300, y: 1000 }, { x: 1500, y: 1000 }, { x: 1500, y: -1300 }, { x: 1800, y: -1300 }] },
+    { id: 'pw25', points: [{ x: 900, y: 1000 }, { x: 900, y: 600 }, { x: -2700, y: 600 }, { x: -2700, y: 1500 }] },
+
+    // Q3 (U4.Q = 300, 2300) -> U8.D (1800, -1100) & U9.A (2800, 600)
+    { id: 'pw26', points: [{ x: 300, y: 2300 }, { x: 1700, y: 2300 }, { x: 1700, y: -1100 }, { x: 1800, y: -1100 }] },
+    { id: 'pw27', points: [{ x: 1700, y: 600 }, { x: 2800, y: 600 }] },
+
+    // U9.Q (2000, 500) -> RESET bus of U1..U4 (-900, -1100 / 200 / 1500 / 2800)
+    { id: 'pw28', points: [{ x: 2000, y: 500 }, { x: 1900, y: 500 }, { x: 1900, y: 3200 }, { x: -1500, y: 3200 }, { x: -1500, y: -1100 }, { x: -900, y: -1100 }] },
+    { id: 'pw29', points: [{ x: -1500, y: 200 }, { x: -900, y: 200 }] },
+    { id: 'pw30', points: [{ x: -1500, y: 1500 }, { x: -900, y: 1500 }] },
+    { id: 'pw31', points: [{ x: -1500, y: 2800 }, { x: -900, y: 2800 }] },
+
+    // U8 (74LS47) -> DS1 (7SEG-COM-ANODE) & VCC2
+    { id: 'pw32', points: [{ x: 3000, y: -1700 }, { x: 3600, y: -1700 }] },
+    { id: 'pw33', points: [{ x: 3000, y: -1500 }, { x: 3600, y: -1500 }] },
+    { id: 'pw34', points: [{ x: 3000, y: -1300 }, { x: 3600, y: -1300 }] },
+    { id: 'pw35', points: [{ x: 3000, y: -1100 }, { x: 3600, y: -1100 }] },
+    { id: 'pw36', points: [{ x: 3000, y: -900 }, { x: 3600, y: -900 }] },
+    { id: 'pw37', points: [{ x: 3000, y: -700 }, { x: 3600, y: -700 }] },
+    { id: 'pw38', points: [{ x: 3000, y: -500 }, { x: 3600, y: -500 }] },
+    { id: 'pw39', points: [{ x: 4200, y: -2100 }, { x: 4200, y: -1900 }] },
+  ],
+  junctions: [
+    { id: 'pj1', x: -3500, y: -1400 },
+    { id: 'pj2', x: -3300, y: -1400 },
+    { id: 'pj3', x: -1200, y: -1400 },
+    { id: 'pj4', x: -1700, y: -900 },
+    { id: 'pj5', x: -1700, y: 400 },
+    { id: 'pj6', x: -1700, y: 1700 },
+    { id: 'pj7', x: -3100, y: 100 },
+    { id: 'pj8', x: -1200, y: -200 },
+    { id: 'pj9', x: -2900, y: 1300 },
+    { id: 'pj10', x: -1200, y: 1100 },
+    { id: 'pj11', x: -1200, y: 2400 },
+    { id: 'pj12', x: 1100, y: -1700 },
+    { id: 'pj13', x: 800, y: -300 },
+    { id: 'pj14', x: 1300, y: -300 },
+    { id: 'pj15', x: 900, y: 1000 },
+    { id: 'pj16', x: 1700, y: 600 },
+    { id: 'pj17', x: -1500, y: 200 },
+    { id: 'pj18', x: -1500, y: 1500 },
+    { id: 'pj19', x: -1500, y: 2800 },
+  ],
+  wireLabels: [],
+  annotations: [],
+};
+
+export const SEVEN_GATES_LAB_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: '74LS & 4077 Logic Gates Verification Bench',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    // Column 1: U1:A (74LS08 AND), U3:A (74LS32 OR), U6:A (74LS86 XOR)
+    { id: 'sg-u1', deviceType: '74LS08', reference: 'U1:A', value: '74LS08', x: -2100, y: -1200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'sg-u1-a', deviceType: 'LOGICSTATE', reference: 'I1', value: '0', x: -3200, y: -1300, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u1-b', deviceType: 'LOGICSTATE', reference: 'I2', value: '0', x: -3200, y: -1100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u1-p', deviceType: 'LOGICPROBE', reference: 'P1', value: 'OUT', x: -700, y: -1200, rotation: 0, mirrorX: false, mirrorY: false, hideReference: true, hideValue: true },
+
+    { id: 'sg-u3', deviceType: '74LS32', reference: 'U3:A', value: '74LS32', x: -2100, y: 0, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'sg-u3-a', deviceType: 'LOGICSTATE', reference: 'I3', value: '0', x: -3200, y: -100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u3-b', deviceType: 'LOGICSTATE', reference: 'I4', value: '0', x: -3200, y: 100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u3-p', deviceType: 'LOGICPROBE', reference: 'P3', value: 'OUT', x: -700, y: 0, rotation: 0, mirrorX: false, mirrorY: false, hideReference: true, hideValue: true },
+
+    { id: 'sg-u6', deviceType: '74LS86', reference: 'U6:A', value: '74LS86', x: -2100, y: 1200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'sg-u6-a', deviceType: 'LOGICSTATE', reference: 'I5', value: '0', x: -3200, y: 1100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u6-b', deviceType: 'LOGICSTATE', reference: 'I6', value: '0', x: -3200, y: 1300, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u6-p', deviceType: 'LOGICPROBE', reference: 'P6', value: 'OUT', x: -700, y: 1200, rotation: 0, mirrorX: false, mirrorY: false, hideReference: true, hideValue: true },
+
+    // Column 2: U4:A (74LS00 NAND), U5:A (74LS02 NOR), U8:A (4077 XNOR)
+    { id: 'sg-u4', deviceType: '74LS00', reference: 'U4:A', value: '74LS00', x: 900, y: -1200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'sg-u4-a', deviceType: 'LOGICSTATE', reference: 'I7', value: '0', x: -200, y: -1300, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u4-b', deviceType: 'LOGICSTATE', reference: 'I8', value: '0', x: -200, y: -1100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u4-p', deviceType: 'LOGICPROBE', reference: 'P4', value: 'OUT', x: 2300, y: -1200, rotation: 0, mirrorX: false, mirrorY: false, hideReference: true, hideValue: true },
+
+    { id: 'sg-u5', deviceType: '74LS02', reference: 'U5:A', value: '74LS02', x: 900, y: 0, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'sg-u5-a', deviceType: 'LOGICSTATE', reference: 'I9', value: '0', x: -200, y: -100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u5-b', deviceType: 'LOGICSTATE', reference: 'I10', value: '0', x: -200, y: 100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u5-p', deviceType: 'LOGICPROBE', reference: 'P5', value: 'OUT', x: 2300, y: 0, rotation: 0, mirrorX: false, mirrorY: false, hideReference: true, hideValue: true },
+
+    { id: 'sg-u8', deviceType: '4077', reference: 'U8:A', value: '4077', x: 900, y: 1200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'sg-u8-a', deviceType: 'LOGICSTATE', reference: 'I11', value: '0', x: -200, y: 1100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u8-b', deviceType: 'LOGICSTATE', reference: 'I12', value: '0', x: -200, y: 1300, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u8-p', deviceType: 'LOGICPROBE', reference: 'P8', value: 'OUT', x: 2300, y: 1200, rotation: 0, mirrorX: false, mirrorY: false, hideReference: true, hideValue: true },
+
+    // Column 3: U2:A (74LS04 NOT)
+    { id: 'sg-u2', deviceType: '74LS04', reference: 'U2:A', value: '74LS04', x: 3600, y: -1200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'sg-u2-a', deviceType: 'LOGICSTATE', reference: 'I13', value: '0', x: 2700, y: -1200, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'sg-u2-p', deviceType: 'LOGICPROBE', reference: 'P2', value: 'OUT', x: 4800, y: -1200, rotation: 0, mirrorX: false, mirrorY: false, hideReference: true, hideValue: true },
+  ],
+  wires: [
+    // U1:A (74LS08)
+    { id: 'sw1', points: [{ x: -2900, y: -1300 }, { x: -2500, y: -1300 }] },
+    { id: 'sw2', points: [{ x: -2900, y: -1100 }, { x: -2500, y: -1100 }] },
+    { id: 'sw3', points: [{ x: -1700, y: -1200 }, { x: -1000, y: -1200 }] },
+    // U3:A (74LS32)
+    { id: 'sw4', points: [{ x: -2900, y: -100 }, { x: -2500, y: -100 }] },
+    { id: 'sw5', points: [{ x: -2900, y: 100 }, { x: -2500, y: 100 }] },
+    { id: 'sw6', points: [{ x: -1700, y: 0 }, { x: -1000, y: 0 }] },
+    // U6:A (74LS86)
+    { id: 'sw7', points: [{ x: -2900, y: 1100 }, { x: -2500, y: 1100 }] },
+    { id: 'sw8', points: [{ x: -2900, y: 1300 }, { x: -2500, y: 1300 }] },
+    { id: 'sw9', points: [{ x: -1700, y: 1200 }, { x: -1000, y: 1200 }] },
+    // U4:A (74LS00)
+    { id: 'sw10', points: [{ x: 100, y: -1300 }, { x: 500, y: -1300 }] },
+    { id: 'sw11', points: [{ x: 100, y: -1100 }, { x: 500, y: -1100 }] },
+    { id: 'sw12', points: [{ x: 1300, y: -1200 }, { x: 2000, y: -1200 }] },
+    // U5:A (74LS02)
+    { id: 'sw13', points: [{ x: 100, y: -100 }, { x: 500, y: -100 }] },
+    { id: 'sw14', points: [{ x: 100, y: 100 }, { x: 500, y: 100 }] },
+    { id: 'sw15', points: [{ x: 1300, y: 0 }, { x: 2000, y: 0 }] },
+    // U8:A (4077)
+    { id: 'sw16', points: [{ x: 100, y: 1100 }, { x: 500, y: 1100 }] },
+    { id: 'sw17', points: [{ x: 100, y: 1300 }, { x: 500, y: 1300 }] },
+    { id: 'sw18', points: [{ x: 1300, y: 1200 }, { x: 2000, y: 1200 }] },
+    // U2:A (74LS04)
+    { id: 'sw19', points: [{ x: 3000, y: -1200 }, { x: 3200, y: -1200 }] },
+    { id: 'sw20', points: [{ x: 4000, y: -1200 }, { x: 4500, y: -1200 }] },
+  ],
+  junctions: [],
+  wireLabels: [],
+  annotations: [],
+};
+
 export const BLANK_PROJECT: SchematicProject = {
   version: '8.13',
   title: 'New Schematic',
@@ -1111,6 +1309,18 @@ export const BLANK_PROJECT: SchematicProject = {
 };
 
 export const SAMPLE_CIRCUITS: SampleCircuitEntry[] = [
+  {
+    id: 'counter-7408-photo',
+    name: 'Mod-10 Synchronous Counter (7408 + JKFF + 74LS47)',
+    subtitle: '4× JKFF with 3× vertical 7408 carry gates, 10k pull-up + switch, 74LS47 & 7SEG-COM-ANODE',
+    project: COUNTER_7408_PHOTO_SAMPLE,
+  },
+  {
+    id: 'seven-gates-bench',
+    name: '7-Gate Truth Table Lab (74LS08/32/86/00/02/04 & 4077)',
+    subtitle: 'Side-by-side AND, OR, XOR, NAND, NOR, XNOR (4077), and NOT gates with LOGICSTATE & LOGICPROBE',
+    project: SEVEN_GATES_LAB_SAMPLE,
+  },
   {
     id: 'binary-counter-lab4',
     name: 'شمارنده دودویی (4-Bit Binary Counter - Lab 4)',

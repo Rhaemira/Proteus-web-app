@@ -3,10 +3,12 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Crosshair,
   Download,
   FilePlus2,
   FolderOpen,
   Grid3X3,
+  Hand,
   HelpCircle,
   Layers,
   Maximize2,
@@ -17,6 +19,7 @@ import {
   RotateCcw,
   RotateCw,
   Save,
+  ScanSearch,
   Search,
   SkipForward,
   Square,
@@ -25,11 +28,12 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { GridStyle, SimulationStatus } from '../types/proteus';
+import { GridStyle, SimulationStatus, ToolMode } from '../types/proteus';
 
 interface MenuBarProps {
   projectTitle: string;
   activeTab: 'homepage' | 'schematic';
+  activeMode: ToolMode;
   onTabChange: (tab: 'homepage' | 'schematic') => void;
   canUndo: boolean;
   canRedo: boolean;
@@ -54,6 +58,9 @@ interface MenuBarProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onZoomFit: () => void;
+  onCenterAtCursor: () => void;
+  onTogglePanMode: () => void;
+  onToggleZoomAreaMode: () => void;
   onCycleGrid: () => void;
   onTogglePinLogic: () => void;
   onToggleWireLogicColor: () => void;
@@ -79,6 +86,7 @@ interface MenuItemDef {
 export const MenuBar: React.FC<MenuBarProps> = ({
   projectTitle,
   activeTab,
+  activeMode,
   onTabChange,
   canUndo,
   canRedo,
@@ -103,6 +111,9 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   onZoomIn,
   onZoomOut,
   onZoomFit,
+  onCenterAtCursor,
+  onTogglePanMode,
+  onToggleZoomAreaMode,
   onCycleGrid,
   onTogglePinLogic,
   onToggleWireLogicColor,
@@ -154,9 +165,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({
     View: [
       { label: 'Grid: Cycle (Dots / Lines / Off)', shortcut: 'G', onClick: onCycleGrid },
       { label: '', divider: true },
+      { label: 'Pan / Center at Cursor', shortcut: 'F5', onClick: onCenterAtCursor },
       { label: 'Zoom In', shortcut: 'F6', onClick: onZoomIn },
       { label: 'Zoom Out', shortcut: 'F7', onClick: onZoomOut },
       { label: 'Zoom to Entire Sheet', shortcut: 'F8', onClick: onZoomFit },
+      { label: 'Zoom to Area', shortcut: 'Shift+Drag', checked: activeMode === 'zoom_area', onClick: onToggleZoomAreaMode },
+      { label: 'Pan Sheet Tool', checked: activeMode === 'pan', onClick: onTogglePanMode },
       { label: '', divider: true },
       { label: 'Show Pin Logic State Squares', checked: showPinLogic, onClick: onTogglePinLogic },
       { label: 'Show Wire Logic State Colors', checked: showWireLogicColor, onClick: onToggleWireLogicColor },
@@ -192,51 +206,73 @@ export const MenuBar: React.FC<MenuBarProps> = ({
 
   return (
     <header ref={menuContainerRef} className="shrink-0 bg-[#eceef2] border-b border-[#9da3ae] select-none z-30">
-      {/* Row 1: Classic Proteus 8 Window Title & Document Tabs */}
-      <div className="flex items-center justify-between px-2 pt-1 bg-[#dfe2e8] border-b border-[#b7bcc6]">
-        <div className="flex items-end gap-1">
-          {/* Proteus ISIS Emblem */}
-          <div className="flex items-center gap-1.5 px-2 pb-1 mr-1">
-            <span
-              className="inline-flex items-center justify-center w-4 h-4 rounded-xs bg-[#1e3a8a] text-white text-[10px] font-bold tracking-tight"
-              aria-hidden="true"
-            >
-              P8
-            </span>
-            <span className="text-[12px] font-semibold text-[#1e293b] whitespace-nowrap">
-              {projectTitle} — Proteus 8 Professional
-            </span>
-          </div>
-
-          {/* MDI Tabs: Homepage & Schematic Capture */}
-          <nav className="flex items-end gap-0.5" aria-label="Workspace Tabs">
-            <button
-              type="button"
-              onClick={() => onTabChange('homepage')}
-              className={`px-3 py-1 text-[11px] font-medium border border-b-0 rounded-t-xs whitespace-nowrap transition-colors ${
-                activeTab === 'homepage'
-                  ? 'bg-white text-[#0f172a] border-[#9da3ae] relative top-[1px] pb-[5px]'
-                  : 'bg-[#cfd4de] text-[#334155] border-[#adb4c0] hover:bg-[#e2e5ec]'
-              }`}
-            >
-              Homepage
-            </button>
-            <button
-              type="button"
-              onClick={() => onTabChange('schematic')}
-              className={`px-3 py-1 text-[11px] font-medium border border-b-0 rounded-t-xs whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-                activeTab === 'schematic'
-                  ? 'bg-[#f8f9fb] text-[#0f172a] border-[#9da3ae] relative top-[1px] pb-[5px]'
-                  : 'bg-[#cfd4de] text-[#334155] border-[#adb4c0] hover:bg-[#e2e5ec]'
-              }`}
-            >
-              <span className="inline-block w-2.5 h-2.5 border border-[#1d4ed8] bg-[#dbeafe]" aria-hidden="true" />
-              Schematic Capture
-            </button>
-          </nav>
+      {/* Row 1: Classic Proteus 8 Menu Bar */}
+      <div className="flex items-center justify-between px-1.5 py-0.5 bg-[#f2f3f5] border-b border-[#c9cdd6] text-[11px]">
+        <div className="flex items-center">
+          {Object.keys(menus).map((menuName) => (
+            <div key={menuName} className="relative">
+              <button
+                type="button"
+                onClick={() => setOpenMenu(openMenu === menuName ? null : menuName)}
+                onMouseEnter={() => {
+                  if (openMenu) setOpenMenu(menuName);
+                }}
+                className={`px-2 py-0.5 rounded-xs text-[#1f2937] whitespace-nowrap ${
+                  openMenu === menuName
+                    ? 'bg-[#c5daf7] border border-[#4a7ec7]'
+                    : 'border border-transparent hover:bg-[#dce7f7] hover:border-[#7ea6dc]'
+                }`}
+              >
+                {menuName}
+              </button>
+              {openMenu === menuName && (
+                <div
+                  className="absolute left-0 top-full mt-0.5 min-w-[238px] bg-[#f8f9fa] border border-[#8c929d] shadow-lg py-1 z-50"
+                  role="menu"
+                >
+                  {menus[menuName].map((item, idx) =>
+                    item.divider ? (
+                      <div key={`div-${idx}`} className="my-1 border-t border-[#d1d5db]" />
+                    ) : (
+                      <button
+                        key={item.label}
+                        type="button"
+                        disabled={item.disabled}
+                        onClick={() => {
+                          setOpenMenu(null);
+                          item.onClick?.();
+                        }}
+                        className={`w-full px-3 py-1 text-left text-[11px] flex items-center justify-between gap-4 ${
+                          item.disabled
+                            ? 'text-[#9ca3af] cursor-not-allowed'
+                            : 'text-[#111827] hover:bg-[#2563eb] hover:text-white'
+                        }`}
+                        role="menuitem"
+                      >
+                        <span className="flex items-center gap-2 whitespace-nowrap">
+                          <span className="w-3 inline-flex justify-center">
+                            {item.checked ? <Check className="w-3 h-3" /> : null}
+                          </span>
+                          {item.label}
+                        </span>
+                        {item.shortcut && (
+                          <span className="text-[10px] opacity-75 font-mono-tabular whitespace-nowrap">
+                            {item.shortcut}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
         </div>
 
-        <div className="flex items-center gap-2 pb-1 pr-1">
+        <div className="flex items-center gap-2 pr-1">
+          <span className="text-[11px] font-semibold text-[#334155] hidden sm:inline whitespace-nowrap">
+            {projectTitle} — Proteus 8 Professional
+          </span>
           <button
             type="button"
             onClick={onOpenSamples}
@@ -249,70 +285,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         </div>
       </div>
 
-      {/* Row 2: Classic Windows Menu Bar */}
-      <div className="flex items-center px-1.5 py-0.5 bg-[#f2f3f5] border-b border-[#c9cdd6] text-[11px]">
-        {Object.keys(menus).map((menuName) => (
-          <div key={menuName} className="relative">
-            <button
-              type="button"
-              onClick={() => setOpenMenu(openMenu === menuName ? null : menuName)}
-              onMouseEnter={() => {
-                if (openMenu) setOpenMenu(menuName);
-              }}
-              className={`px-2 py-0.5 rounded-xs text-[#1f2937] whitespace-nowrap ${
-                openMenu === menuName
-                  ? 'bg-[#c5daf7] border border-[#4a7ec7]'
-                  : 'border border-transparent hover:bg-[#dce7f7] hover:border-[#7ea6dc]'
-              }`}
-            >
-              {menuName}
-            </button>
-            {openMenu === menuName && (
-              <div
-                className="absolute left-0 top-full mt-0.5 min-w-[230px] bg-[#f8f9fa] border border-[#8c929d] shadow-lg py-1 z-50"
-                role="menu"
-              >
-                {menus[menuName].map((item, idx) =>
-                  item.divider ? (
-                    <div key={`div-${idx}`} className="my-1 border-t border-[#d1d5db]" />
-                  ) : (
-                    <button
-                      key={item.label}
-                      type="button"
-                      disabled={item.disabled}
-                      onClick={() => {
-                        setOpenMenu(null);
-                        item.onClick?.();
-                      }}
-                      className={`w-full px-3 py-1 text-left text-[11px] flex items-center justify-between gap-4 ${
-                        item.disabled
-                          ? 'text-[#9ca3af] cursor-not-allowed'
-                          : 'text-[#111827] hover:bg-[#2563eb] hover:text-white'
-                      }`}
-                      role="menuitem"
-                    >
-                      <span className="flex items-center gap-2 whitespace-nowrap">
-                        <span className="w-3 inline-flex justify-center">
-                          {item.checked ? <Check className="w-3 h-3" /> : null}
-                        </span>
-                        {item.label}
-                      </span>
-                      {item.shortcut && (
-                        <span className="text-[10px] opacity-75 font-mono-tabular whitespace-nowrap">
-                          {item.shortcut}
-                        </span>
-                      )}
-                    </button>
-                  )
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Row 3: Proteus Main Schematic Icon Toolbar */}
-      <div className="flex items-center flex-wrap gap-0.5 px-1.5 py-1 bg-[#eceef2]">
+      {/* Row 2: Proteus Main Schematic Icon Toolbar */}
+      <div className="flex items-center flex-wrap gap-0.5 px-1.5 py-1 bg-[#eceef2] border-b border-[#b7bcc6]">
         {/* File group */}
         <button
           type="button"
@@ -397,7 +371,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
 
         <div className="h-5 w-px bg-[#b8bec8] mx-1" aria-hidden="true" />
 
-        {/* View / Zoom / Grid group */}
+        {/* View / Zoom / Pan / Grid group */}
         <button
           type="button"
           onClick={onCycleGrid}
@@ -406,6 +380,24 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           className={`proteus-tool-btn p-1 rounded-xs ${gridStyle !== 'none' ? 'active' : ''}`}
         >
           <Grid3X3 className="w-4 h-4 text-[#334155]" />
+        </button>
+        <button
+          type="button"
+          onClick={onTogglePanMode}
+          title="Pan Sheet (Drag Sheet, or Space+Drag)"
+          aria-label="Pan Sheet"
+          className={`proteus-tool-btn p-1 rounded-xs ${activeMode === 'pan' ? 'active' : ''}`}
+        >
+          <Hand className="w-4 h-4 text-[#1e3a8a]" />
+        </button>
+        <button
+          type="button"
+          onClick={onCenterAtCursor}
+          title="Center Sheet at Cursor / Reset Center (F5)"
+          aria-label="Center Sheet"
+          className="proteus-tool-btn p-1 rounded-xs"
+        >
+          <Crosshair className="w-4 h-4 text-[#1e3a8a]" />
         </button>
         <button
           type="button"
@@ -433,6 +425,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           className="proteus-tool-btn p-1 rounded-xs"
         >
           <Maximize2 className="w-4 h-4 text-[#1e3a8a]" />
+        </button>
+        <button
+          type="button"
+          onClick={onToggleZoomAreaMode}
+          title="Zoom to Area (Drag Box or Shift+Drag)"
+          aria-label="Zoom to Area"
+          className={`proteus-tool-btn p-1 rounded-xs ${activeMode === 'zoom_area' ? 'active' : ''}`}
+        >
+          <ScanSearch className="w-4 h-4 text-[#1e3a8a]" />
         </button>
 
         <div className="h-5 w-px bg-[#b8bec8] mx-1" aria-hidden="true" />
@@ -560,6 +561,45 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         >
           <HelpCircle className="w-4 h-4 text-[#1d4ed8]" />
         </button>
+      </div>
+
+      {/* Row 3: Classic Proteus 8 MDI Document Tabs right above workspace */}
+      <div className="flex items-end justify-between px-2 pt-1 bg-[#d8dce4]">
+        <nav className="flex items-end gap-0.5" aria-label="Workspace Tabs">
+          <button
+            type="button"
+            onClick={() => onTabChange('schematic')}
+            className={`px-3 py-1 text-[11px] font-medium border border-b-0 rounded-t-xs whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+              activeTab === 'schematic'
+                ? 'bg-[#f8f9fb] text-[#0f172a] border-[#9da3ae] relative top-[1px] pb-[5px]'
+                : 'bg-[#cfd4de] text-[#334155] border-[#adb4c0] hover:bg-[#e2e5ec]'
+            }`}
+          >
+            <span className="inline-block w-2.5 h-2.5 border border-[#1d4ed8] bg-[#dbeafe]" aria-hidden="true" />
+            Schematic Capture
+          </button>
+          <button
+            type="button"
+            onClick={() => onTabChange('homepage')}
+            className={`px-3 py-1 text-[11px] font-medium border border-b-0 rounded-t-xs whitespace-nowrap transition-colors ${
+              activeTab === 'homepage'
+                ? 'bg-white text-[#0f172a] border-[#9da3ae] relative top-[1px] pb-[5px]'
+                : 'bg-[#cfd4de] text-[#334155] border-[#adb4c0] hover:bg-[#e2e5ec]'
+            }`}
+          >
+            Homepage
+          </button>
+        </nav>
+
+        <div className="flex items-center gap-1.5 pb-1 pr-1 text-[10px] font-mono-tabular text-[#475569]">
+          <span
+            className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-xs bg-[#1e3a8a] text-white text-[9px] font-bold"
+            aria-hidden="true"
+          >
+            P8
+          </span>
+          <span className="hidden md:inline">ISIS Schematic Capture</span>
+        </div>
       </div>
     </header>
   );

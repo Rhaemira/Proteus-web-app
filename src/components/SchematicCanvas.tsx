@@ -67,10 +67,21 @@ interface SchematicCanvasProps {
   onRotateComponent: (id: string, dir: 1 | -1) => void;
   onMirrorComponent: (id: string, axis: 'x' | 'y') => void;
   onSetStatusMessage: (msg: string) => void;
+  onModeChange?: (mode: ToolMode) => void;
+  onPointerCanvasPos?: (pt: Point | null) => void;
   canvasRefExternal?: React.RefObject<HTMLCanvasElement | null>;
 }
 
 const BASE_PX_PER_THOU = 0.2;
+export const MIN_ZOOM = 0.15;
+export const MAX_ZOOM = 5.0;
+
+function clampPan(panX: number, panY: number) {
+  return {
+    panX: Math.max(-SHEET_HALF_W * 1.1, Math.min(SHEET_HALF_W * 1.1, panX)),
+    panY: Math.max(-SHEET_HALF_H * 1.1, Math.min(SHEET_HALF_H * 1.1, panY)),
+  };
+}
 
 function levelToColor(level: LogicLevel | undefined, defaultColor = '#007a00'): string {
   if (level === 1) return '#dc2626';
@@ -110,16 +121,26 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   onRotateComponent,
   onMirrorComponent,
   onSetStatusMessage,
+  onModeChange,
+  onPointerCanvasPos,
   canvasRefExternal,
 }) => {
   const internalCanvasRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = canvasRefExternal ?? internalCanvasRef;
   const containerRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef(viewport);
+  viewportRef.current = viewport;
 
   const [mouseWorld, setMouseWorld] = useState<Point>({ x: 0, y: 0 });
   const [hoveredPin, setHoveredPin] = useState<{ x: number; y: number; name: string } | null>(null);
   const [wireDraft, setWireDraft] = useState<Point[] | null>(null);
   const [horizontalFirst, setHorizontalFirst] = useState(true);
+  const [zoomBox, setZoomBox] = useState<{ start: Point; current: Point } | null>(null);
+  const scrollbarDragRef = useRef<{
+    axis: 'x' | 'y';
+    startClient: number;
+    startPan: number;
+  } | null>(null);
 
   const [inlinePrompt, setInlinePrompt] = useState<{
     kind: 'wire_label' | 'text';
@@ -158,24 +179,28 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   const spaceHeldRef = useRef(false);
   const lastRightClickRef = useRef<{ time: number; x: number; y: number }>({ time: 0, x: 0, y: 0 });
 
-  // Measure container size
+  // Measure container size without resetting pan/zoom
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
-      onViewportChange({
-        ...viewport,
-        width: Math.round(rect.width),
-        height: Math.round(rect.height),
-      });
+      const v = viewportRef.current;
+      const w = Math.max(200, Math.round(rect.width - 13));
+      const h = Math.max(200, Math.round(rect.height - 13));
+      if (v.width !== w || v.height !== h) {
+        onViewportChange({
+          ...v,
+          width: w,
+          height: h,
+        });
+      }
     };
     updateSize();
     const ro = new ResizeObserver(updateSize);
     ro.observe(el);
     return () => ro.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [onViewportChange]);
 
   // Track Space key for panning and Esc to cancel wire
   useEffect(() => {
@@ -185,6 +210,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       }
       if (e.key === 'Escape') {
         setWireDraft(null);
+        setZoomBox(null);
         setContextMenu(null);
         setInlinePrompt(null);
       }
@@ -285,7 +311,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           x2 = 0;
           y2 = 0;
         } else if (def.shape === 'LOGICSTATE') {
-          x2 = 130;
+          x2 = 152;
           y2 = 0;
         } else if (def.shape === 'RESISTOR') {
           x2 = pin.side === 'left' ? -150 : 150;
@@ -326,6 +352,28 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           ctx.arc(bx, by, 26, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
+        }
+
+        // Authentic Proteus pin numbers along 74xx / 40xx gate leads
+        if (
+          def.library !== 'ACTIVE' &&
+          ['AND', 'NAND', 'OR', 'NOR', 'XOR', 'XNOR', 'NOT', 'BUFFER'].includes(def.shape) &&
+          pin.number
+        ) {
+          ctx.save();
+          const midX = (pin.dx + x2) / 2;
+          const midY = (pin.dy + y2) / 2;
+          const nx = pin.side === 'left' ? midX + 30 : pin.side === 'right' ? midX - 30 : midX;
+          const ny = pin.side === 'left' || pin.side === 'right' ? midY - 38 : midY;
+          ctx.translate(nx, ny);
+          ctx.scale(comp.mirrorX ? -1 : 1, comp.mirrorY ? -1 : 1);
+          ctx.rotate((-comp.rotation * Math.PI) / 180);
+          ctx.fillStyle = '#800000';
+          ctx.font = '44px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pin.number, 0, 0);
+          ctx.restore();
         }
       }
 
@@ -445,20 +493,27 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         }
         case 'LOGICSTATE': {
           const val = comp.state?.logicValue === 1 ? 1 : 0;
-          ctx.fillStyle = val === 1 ? '#fee2e2' : '#dbeafe';
-          ctx.fillRect(-160, -130, 290, 260);
-          ctx.strokeRect(-160, -130, 290, 260);
-          // Interactive subtle inner bevel
-          ctx.strokeStyle = val === 1 ? '#dc2626' : '#2563eb';
-          ctx.lineWidth = 8;
-          ctx.strokeRect(-135, -105, 240, 210);
-          ctx.fillStyle = val === 1 ? '#b91c1c' : '#1d4ed8';
+          // Authentic Proteus 8 pentagonal logic flag (royal blue #0000cc / red #c81010)
+          ctx.fillStyle = val === 1 ? '#c81010' : '#0000cc';
+          ctx.strokeStyle = isSelected ? '#dc2626' : val === 1 ? '#7f1d1d' : '#000080';
+          ctx.lineWidth = 10;
+          ctx.beginPath();
+          ctx.moveTo(-165, -120);
+          ctx.lineTo(65, -120);
+          ctx.lineTo(155, 0);
+          ctx.lineTo(65, 120);
+          ctx.lineTo(-165, 120);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
           ctx.font = 'bold 170px "JetBrains Mono", monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.save();
           ctx.scale(comp.mirrorX ? -1 : 1, comp.mirrorY ? -1 : 1);
-          ctx.fillText(String(val), comp.mirrorX ? 15 : -15, 8);
+          ctx.fillText(String(val), comp.mirrorX ? 28 : -28, 8);
           ctx.restore();
           break;
         }
@@ -467,14 +522,22 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           const level = readPin('IN');
           const hw = def.width / 2 - 40;
           const hh = def.height / 2 - 40;
+          const isBig = def.shape === 'LOGICPROBE_BIG';
           ctx.fillStyle =
-            level === 1 ? '#fee2e2' : level === 0 ? '#dbeafe' : level === 'X' ? '#fef3c7' : '#f1f5f9';
+            level === 1
+              ? '#e00000'
+              : level === 0
+              ? '#0000cc'
+              : level === 'X'
+              ? '#d97706'
+              : '#64748b';
+          ctx.strokeStyle = isSelected ? '#ef4444' : '#0f172a';
+          ctx.lineWidth = isBig ? 12 : 9;
           ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
           ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
           const disp = level === 1 ? '1' : level === 0 ? '0' : level === 'X' ? 'X' : '?';
-          ctx.fillStyle =
-            level === 1 ? '#dc2626' : level === 0 ? '#2563eb' : level === 'X' ? '#d97706' : '#64748b';
-          ctx.font = `bold ${def.shape === 'LOGICPROBE_BIG' ? 210 : 160}px "JetBrains Mono", monospace`;
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `bold ${isBig ? 215 : 155}px "JetBrains Mono", monospace`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.save();
@@ -951,26 +1014,43 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         def.shape === 'TERMINAL_INPUT' ||
         def.shape === 'TERMINAL_OUTPUT' ||
         def.shape === 'TERMINAL_BIDIR';
-      ctx.font = 'bold 64px "JetBrains Mono", monospace';
-      ctx.textAlign = 'center';
-      if (
-        !comp.hideReference &&
-        comp.reference &&
-        def.shape !== 'GROUND' &&
-        def.shape !== 'POWER' &&
-        !isTerminal
-      ) {
-        ctx.fillStyle = '#cc0000';
-        ctx.textBaseline = 'bottom';
-        ctx.fillText(comp.reference, comp.x, bounds.minY - 25);
-      }
-      if (!comp.hideValue && comp.value && def.shape !== 'LOGICSTATE' && def.shape !== 'GROUND') {
-        ctx.fillStyle = '#000099';
-        ctx.textBaseline = def.shape === 'POWER' ? 'bottom' : isTerminal ? 'middle' : 'top';
-        ctx.font = isTerminal ? 'bold 56px "JetBrains Mono", monospace' : '60px "JetBrains Mono", monospace';
-        const valY =
-          def.shape === 'POWER' ? bounds.minY - 10 : isTerminal ? comp.y + 4 : bounds.maxY + 25;
-        ctx.fillText(comp.value, comp.x, valY);
+      const isVerticalResistor =
+        def.shape === 'RESISTOR' && (comp.rotation === 90 || comp.rotation === 270);
+      if (isVerticalResistor) {
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        if (!comp.hideReference && comp.reference) {
+          ctx.fillStyle = '#cc0000';
+          ctx.font = 'bold 62px "JetBrains Mono", monospace';
+          ctx.fillText(comp.reference, comp.x + 115, comp.y - 36);
+        }
+        if (!comp.hideValue && comp.value) {
+          ctx.fillStyle = '#000099';
+          ctx.font = '58px "JetBrains Mono", monospace';
+          ctx.fillText(comp.value, comp.x + 115, comp.y + 38);
+        }
+      } else {
+        ctx.font = 'bold 64px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        if (
+          !comp.hideReference &&
+          comp.reference &&
+          def.shape !== 'GROUND' &&
+          def.shape !== 'POWER' &&
+          !isTerminal
+        ) {
+          ctx.fillStyle = '#cc0000';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(comp.reference, comp.x, bounds.minY - 25);
+        }
+        if (!comp.hideValue && comp.value && def.shape !== 'LOGICSTATE' && def.shape !== 'GROUND') {
+          ctx.fillStyle = '#000099';
+          ctx.textBaseline = def.shape === 'POWER' ? 'bottom' : isTerminal ? 'middle' : 'top';
+          ctx.font = isTerminal ? 'bold 56px "JetBrains Mono", monospace' : '60px "JetBrains Mono", monospace';
+          const valY =
+            def.shape === 'POWER' ? bounds.minY - 10 : isTerminal ? comp.y + 4 : bounds.maxY + 25;
+          ctx.fillText(comp.value, comp.x, valY);
+        }
       }
 
       // Selection bounding box
@@ -1025,7 +1105,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     ctx.scale(dpr, dpr);
 
     // Workspace outer background
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = '#c5cad4';
     ctx.fillRect(0, 0, cssW, cssH);
 
     // Apply World Transform
@@ -1034,37 +1114,55 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     ctx.scale(scale, scale);
     ctx.translate(-viewport.panX, -viewport.panY);
 
-    // Sheet drop shadow & cream paper
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+    // Sheet drop shadow & authentic Proteus 8 warm olive-cream paper (#e8e7d6)
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
     ctx.fillRect(-SHEET_HALF_W + 60, -SHEET_HALF_H + 60, SHEET_HALF_W * 2, SHEET_HALF_H * 2);
 
-    ctx.fillStyle = '#f8f7eb';
+    ctx.fillStyle = '#e8e7d6';
     ctx.fillRect(-SHEET_HALF_W, -SHEET_HALF_H, SHEET_HALF_W * 2, SHEET_HALF_H * 2);
 
     // Grid inside sheet
     if (gridStyle !== 'none') {
-      const step = viewport.zoom < 0.45 ? 500 : GRID_STEP;
       const startX = -SHEET_HALF_W + 200;
       const endX = SHEET_HALF_W - 200;
       const startY = -SHEET_HALF_H + 200;
       const endY = SHEET_HALF_H - 200;
 
       if (gridStyle === 'lines') {
-        ctx.strokeStyle = 'rgba(100, 116, 139, 0.18)';
-        ctx.lineWidth = 4;
+        // Minor grid (100th) when zoomed in enough
+        if (viewport.zoom >= 0.42) {
+          ctx.strokeStyle = '#d4d3c2';
+          ctx.lineWidth = Math.max(2.5, 0.7 / scale);
+          ctx.beginPath();
+          for (let gx = startX; gx <= endX; gx += GRID_STEP) {
+            if (gx % 500 === 0) continue;
+            ctx.moveTo(gx, startY);
+            ctx.lineTo(gx, endY);
+          }
+          for (let gy = startY; gy <= endY; gy += GRID_STEP) {
+            if (gy % 500 === 0) continue;
+            ctx.moveTo(startX, gy);
+            ctx.lineTo(endX, gy);
+          }
+          ctx.stroke();
+        }
+        // Major grid (500th)
+        ctx.strokeStyle = '#bfbeb0';
+        ctx.lineWidth = Math.max(4, 1.0 / scale);
         ctx.beginPath();
-        for (let gx = startX; gx <= endX; gx += step) {
+        for (let gx = -5000; gx <= 5000; gx += 500) {
           ctx.moveTo(gx, startY);
           ctx.lineTo(gx, endY);
         }
-        for (let gy = startY; gy <= endY; gy += step) {
+        for (let gy = -3000; gy <= 3000; gy += 500) {
           ctx.moveTo(startX, gy);
           ctx.lineTo(endX, gy);
         }
         ctx.stroke();
       } else {
-        ctx.fillStyle = '#8b95a5';
-        const dotSize = Math.max(8, 1.5 / scale);
+        const step = viewport.zoom < 0.45 ? 500 : GRID_STEP;
+        ctx.fillStyle = '#8b8a7a';
+        const dotSize = Math.max(8, 1.4 / scale);
         for (let gx = startX; gx <= endX; gx += step) {
           for (let gy = startY; gy <= endY; gy += step) {
             ctx.fillRect(gx - dotSize / 2, gy - dotSize / 2, dotSize, dotSize);
@@ -1072,6 +1170,25 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         }
       }
     }
+
+    // Authentic Proteus 8 faint blue origin axis line & crosshair target at (0, 0)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(37, 99, 235, 0.28)';
+    ctx.lineWidth = Math.max(4, 1.0 / scale);
+    ctx.beginPath();
+    ctx.moveTo(-SHEET_HALF_W + 160, 0);
+    ctx.lineTo(SHEET_HALF_W - 160, 0);
+    ctx.stroke();
+    ctx.strokeStyle = '#1d4ed8';
+    ctx.lineWidth = Math.max(6, 1.2 / scale);
+    ctx.beginPath();
+    ctx.arc(0, 0, 42, 0, Math.PI * 2);
+    ctx.moveTo(-68, 0);
+    ctx.lineTo(68, 0);
+    ctx.moveTo(0, -68);
+    ctx.lineTo(0, 68);
+    ctx.stroke();
+    ctx.restore();
 
     // Authentic Proteus Blue Sheet Frame & Zone Markers
     ctx.strokeStyle = '#000080';
@@ -1124,7 +1241,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     const tbH = 560;
     const tbX = SHEET_HALF_W - 140 - tbW;
     const tbY = SHEET_HALF_H - 140 - tbH;
-    ctx.fillStyle = '#f8f7eb';
+    ctx.fillStyle = '#e8e7d6';
     ctx.fillRect(tbX, tbY, tbW, tbH);
     ctx.strokeStyle = '#000080';
     ctx.lineWidth = 10;
@@ -1296,7 +1413,8 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     wireDraft,
   ]);
 
-  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+  const wheelHandlerRef = useRef<(e: WheelEvent) => void>(() => {});
+  wheelHandlerRef.current = (e: WheelEvent) => {
     e.preventDefault();
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1304,35 +1422,67 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
 
-    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-    const nextZoom = Math.max(0.25, Math.min(3.5, viewport.zoom * factor));
+    // Normalize line/page wheel modes (Linux/Windows vs Mac trackpad pixels & pinch ctrlKey)
+    const rawDelta =
+      e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 120 : e.deltaY;
+    const normDelta = Math.max(-140, Math.min(140, rawDelta));
+    const sensitivity = e.ctrlKey ? 0.011 : 0.0024;
+    const factor = Math.exp(-normDelta * sensitivity);
 
-    const oldScale = BASE_PX_PER_THOU * viewport.zoom;
+    const v = viewportRef.current;
+    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, v.zoom * factor));
+    const oldScale = BASE_PX_PER_THOU * v.zoom;
     const newScale = BASE_PX_PER_THOU * nextZoom;
 
-    const worldX = (sx - rect.width / 2) / oldScale + viewport.panX;
-    const worldY = (sy - rect.height / 2) / oldScale + viewport.panY;
+    const worldX = (sx - rect.width / 2) / oldScale + v.panX;
+    const worldY = (sy - rect.height / 2) / oldScale + v.panY;
 
-    const nextPanX = worldX - (sx - rect.width / 2) / newScale;
-    const nextPanY = worldY - (sy - rect.height / 2) / newScale;
+    const clamped = clampPan(
+      worldX - (sx - rect.width / 2) / newScale,
+      worldY - (sy - rect.height / 2) / newScale
+    );
 
     onViewportChange({
-      ...viewport,
+      ...v,
       zoom: nextZoom,
-      panX: nextPanX,
-      panY: nextPanY,
+      panX: clamped.panX,
+      panY: clamped.panY,
     });
   };
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const listener = (e: WheelEvent) => wheelHandlerRef.current(e);
+    canvas.addEventListener('wheel', listener, { passive: false });
+    return () => canvas.removeEventListener('wheel', listener);
+  }, [canvasRef]);
+
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (canvas) {
+      const rect = canvas.getBoundingClientRect();
+      onPointerCanvasPos?.({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+    }
+
+    if (zoomBox && canvas) {
+      const rect = canvas.getBoundingClientRect();
+      setZoomBox({
+        ...zoomBox,
+        current: { x: e.clientX - rect.left, y: e.clientY - rect.top },
+      });
+      return;
+    }
+
     if (panDragRef.current?.active) {
       const scale = BASE_PX_PER_THOU * viewport.zoom;
       const dx = (e.clientX - panDragRef.current.startClientX) / scale;
       const dy = (e.clientY - panDragRef.current.startClientY) / scale;
+      const clamped = clampPan(panDragRef.current.startPanX - dx, panDragRef.current.startPanY - dy);
       onViewportChange({
         ...viewport,
-        panX: panDragRef.current.startPanX - dx,
-        panY: panDragRef.current.startPanY - dy,
+        panX: clamped.panX,
+        panY: clamped.panY,
       });
       return;
     }
@@ -1368,8 +1518,8 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     setContextMenu(null);
 
-    // Middle click or Space+Left click -> Pan
-    if (e.button === 1 || (e.button === 0 && spaceHeldRef.current)) {
+    // Middle click, Space+Left click, or Pan tool -> Pan sheet
+    if (e.button === 1 || (e.button === 0 && (spaceHeldRef.current || activeMode === 'pan'))) {
       e.preventDefault();
       panDragRef.current = {
         active: true,
@@ -1384,6 +1534,22 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
     const wPos = screenToWorld(e.clientX, e.clientY);
     const snapped = snapPoint(wPos);
+
+    // Zoom to Area mode OR Shift + Left-Drag on sheet
+    if (
+      e.button === 0 &&
+      !wireDraft &&
+      (activeMode === 'zoom_area' || (e.shiftKey && activeMode === 'selection'))
+    ) {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        setZoomBox({ start: pt, current: pt });
+        e.currentTarget.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
 
     // Right click: cancel wire draft, or double-right-click delete, or context menu
     if (e.button === 2) {
@@ -1539,6 +1705,56 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   };
 
   const handlePointerUp = () => {
+    if (zoomBox) {
+      const canvas = canvasRef.current;
+      const dx = Math.abs(zoomBox.current.x - zoomBox.start.x);
+      const dy = Math.abs(zoomBox.current.y - zoomBox.start.y);
+      if (canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const scale = BASE_PX_PER_THOU * viewport.zoom;
+        const toW = (sx: number, sy: number) => ({
+          x: (sx - rect.width / 2) / scale + viewport.panX,
+          y: (sy - rect.height / 2) / scale + viewport.panY,
+        });
+        if (dx > 16 && dy > 16) {
+          const w1 = toW(zoomBox.start.x, zoomBox.start.y);
+          const w2 = toW(zoomBox.current.x, zoomBox.current.y);
+          const worldW = Math.max(200, Math.abs(w2.x - w1.x));
+          const worldH = Math.max(200, Math.abs(w2.y - w1.y));
+          const fitZoom = Math.min(
+            (rect.width - 24) / (worldW * BASE_PX_PER_THOU),
+            (rect.height - 24) / (worldH * BASE_PX_PER_THOU)
+          );
+          const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, fitZoom));
+          const clamped = clampPan((w1.x + w2.x) / 2, (w1.y + w2.y) / 2);
+          onViewportChange({
+            ...viewport,
+            panX: clamped.panX,
+            panY: clamped.panY,
+            zoom: nextZoom,
+          });
+          onSetStatusMessage(`Zoomed to area (${Math.round(nextZoom * 100)}%)`);
+        } else if (activeMode === 'zoom_area') {
+          const wClick = toW(zoomBox.current.x, zoomBox.current.y);
+          const nextZoom = Math.min(MAX_ZOOM, viewport.zoom * 1.35);
+          const newScale = BASE_PX_PER_THOU * nextZoom;
+          const clamped = clampPan(
+            wClick.x - (zoomBox.current.x - rect.width / 2) / newScale,
+            wClick.y - (zoomBox.current.y - rect.height / 2) / newScale
+          );
+          onViewportChange({
+            ...viewport,
+            panX: clamped.panX,
+            panY: clamped.panY,
+            zoom: nextZoom,
+          });
+        }
+      }
+      setZoomBox(null);
+      if (activeMode === 'zoom_area') {
+        onModeChange?.('selection');
+      }
+    }
     if (panDragRef.current) {
       panDragRef.current = null;
     }
@@ -1564,25 +1780,123 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   };
 
   const cursorClass =
-    panDragRef.current?.active || spaceHeldRef.current
+    panDragRef.current?.active
       ? 'cursor-grabbing'
+      : spaceHeldRef.current || activeMode === 'pan'
+      ? 'cursor-grab'
+      : activeMode === 'zoom_area'
+      ? 'cursor-zoom-in'
       : wireDraft || activeMode !== 'selection'
       ? 'cursor-crosshair'
       : 'cursor-default';
 
+  // Classic Proteus thin scrollbar geometry
+  const scaleNow = BASE_PX_PER_THOU * viewport.zoom;
+  const totalWorldW = SHEET_HALF_W * 2.2;
+  const totalWorldH = SHEET_HALF_H * 2.2;
+  const visibleWorldW = (viewport.width || 800) / scaleNow;
+  const visibleWorldH = (viewport.height || 600) / scaleNow;
+  const hRatio = Math.min(1, Math.max(0.08, visibleWorldW / totalWorldW));
+  const vRatio = Math.min(1, Math.max(0.08, visibleWorldH / totalWorldH));
+  const hCenterPct = (viewport.panX + SHEET_HALF_W * 1.1) / totalWorldW;
+  const vCenterPct = (viewport.panY + SHEET_HALF_H * 1.1) / totalWorldH;
+  const hLeftPct = Math.max(0, Math.min(1 - hRatio, hCenterPct - hRatio / 2));
+  const vTopPct = Math.max(0, Math.min(1 - vRatio, vCenterPct - vRatio / 2));
+
   return (
-    <div ref={containerRef} className="relative flex-1 overflow-hidden bg-[#cbd5e1]">
+    <div ref={containerRef} className="relative flex-1 overflow-hidden bg-[#c5cad4]">
       <canvas
         ref={canvasRef}
         data-testid="schematic-canvas"
-        onWheel={handleWheel}
         onPointerMove={handlePointerMove}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
+        onPointerLeave={() => onPointerCanvasPos?.(null)}
         onDoubleClick={handleDoubleClick}
         onContextMenu={(e) => e.preventDefault()}
-        className={`w-full h-full block ${cursorClass}`}
+        className={`block ${cursorClass}`}
+        style={{ width: 'calc(100% - 13px)', height: 'calc(100% - 13px)' }}
       />
+
+      {/* Zoom-to-Area Marquee Box */}
+      {zoomBox && (
+        <div
+          className="absolute border-2 border-dashed border-[#1d4ed8] bg-[#3b82f6]/12 pointer-events-none z-20"
+          style={{
+            left: Math.min(zoomBox.start.x, zoomBox.current.x),
+            top: Math.min(zoomBox.start.y, zoomBox.current.y),
+            width: Math.abs(zoomBox.current.x - zoomBox.start.x),
+            height: Math.abs(zoomBox.current.y - zoomBox.start.y),
+          }}
+        />
+      )}
+
+      {/* Classic Proteus Bottom Horizontal Scrollbar */}
+      <div
+        className="absolute left-0 right-[13px] bottom-0 h-[13px] bg-[#dfe2e8] border-t border-[#adb4c0] select-none z-10"
+        onPointerDown={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const rel = (e.clientX - rect.left) / rect.width;
+          const clamped = clampPan((rel - 0.5) * totalWorldW, viewport.panY);
+          onViewportChange({ ...viewport, panX: clamped.panX });
+        }}
+      >
+        <div
+          className="absolute top-[1px] bottom-[1px] bg-[#b8bec9] hover:bg-[#9aa2b1] border border-[#8c929d] cursor-pointer"
+          style={{ left: `${hLeftPct * 100}%`, width: `${hRatio * 100}%` }}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            scrollbarDragRef.current = { axis: 'x', startClient: e.clientX, startPan: viewport.panX };
+          }}
+          onPointerMove={(e) => {
+            if (scrollbarDragRef.current?.axis !== 'x') return;
+            const trackW = e.currentTarget.parentElement?.clientWidth || 800;
+            const dx = e.clientX - scrollbarDragRef.current.startClient;
+            const worldShift = (dx / trackW) * totalWorldW;
+            const clamped = clampPan(scrollbarDragRef.current.startPan + worldShift, viewport.panY);
+            onViewportChange({ ...viewport, panX: clamped.panX });
+          }}
+          onPointerUp={() => {
+            scrollbarDragRef.current = null;
+          }}
+        />
+      </div>
+
+      {/* Classic Proteus Right Vertical Scrollbar */}
+      <div
+        className="absolute top-0 bottom-[13px] right-0 w-[13px] bg-[#dfe2e8] border-l border-[#adb4c0] select-none z-10"
+        onPointerDown={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const rel = (e.clientY - rect.top) / rect.height;
+          const clamped = clampPan(viewport.panX, (rel - 0.5) * totalWorldH);
+          onViewportChange({ ...viewport, panY: clamped.panY });
+        }}
+      >
+        <div
+          className="absolute left-[1px] right-[1px] bg-[#b8bec9] hover:bg-[#9aa2b1] border border-[#8c929d] cursor-pointer"
+          style={{ top: `${vTopPct * 100}%`, height: `${vRatio * 100}%` }}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            scrollbarDragRef.current = { axis: 'y', startClient: e.clientY, startPan: viewport.panY };
+          }}
+          onPointerMove={(e) => {
+            if (scrollbarDragRef.current?.axis !== 'y') return;
+            const trackH = e.currentTarget.parentElement?.clientHeight || 600;
+            const dy = e.clientY - scrollbarDragRef.current.startClient;
+            const worldShift = (dy / trackH) * totalWorldH;
+            const clamped = clampPan(viewport.panX, scrollbarDragRef.current.startPan + worldShift);
+            onViewportChange({ ...viewport, panY: clamped.panY });
+          }}
+          onPointerUp={() => {
+            scrollbarDragRef.current = null;
+          }}
+        />
+      </div>
+
+      {/* Bottom-right scrollbar corner box */}
+      <div className="absolute right-0 bottom-0 w-[13px] h-[13px] bg-[#d4d7df] border-t border-l border-[#adb4c0] z-10" />
 
       {/* Inline Wire Label / 2D Text Prompt */}
       {inlinePrompt && (

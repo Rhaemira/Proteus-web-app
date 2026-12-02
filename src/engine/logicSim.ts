@@ -438,6 +438,7 @@ export function stepSimulation(
         switch (comp.deviceType) {
           case 'AND':
           case 'AND_3':
+          case '7408':
           case '74LS08':
           case '74LS11': {
             setOut(comp.id, 'Q', evalAnd(inputLevels.map(toBool)));
@@ -461,6 +462,7 @@ export function stepSimulation(
             break;
           }
           case 'NOT':
+          case '7404':
           case '74LS04': {
             setOut(comp.id, 'Q', invertLevel(getIn('A')));
             break;
@@ -474,7 +476,9 @@ export function stepSimulation(
             setOut(comp.id, 'Q', evalXor2(toBool(getIn('A')), toBool(getIn('B'))));
             break;
           }
-          case 'XNOR': {
+          case 'XNOR':
+          case '74LS266':
+          case '4077': {
             const a = toBool(getIn('A'));
             const b = toBool(getIn('B'));
             setOut(comp.id, 'Q', a === null || b === null ? 'Z' : a === b ? 1 : 0);

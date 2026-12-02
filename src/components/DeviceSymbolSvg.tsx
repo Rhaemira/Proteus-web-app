@@ -102,8 +102,13 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
       case 'LOGICSTATE':
         return (
           <g>
-            <rect x={-160} y={-140} width={280} height={280} fill={fill} stroke={stroke} strokeWidth={18} />
-            <text x={-20} y={45} textAnchor="middle" fontSize={160} fontWeight="bold" fill="#000080" fontFamily="monospace">
+            <polygon
+              points="-160,-130 60,-130 160,0 60,130 -160,130"
+              fill="#0000cc"
+              stroke="#000080"
+              strokeWidth={18}
+            />
+            <text x={-15} y={48} textAnchor="middle" fontSize={155} fontWeight="bold" fill="#ffffff" fontFamily="monospace">
               0
             </text>
           </g>
@@ -117,12 +122,12 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
               y={-device.height / 2 + 40}
               width={device.width - 80}
               height={device.height - 80}
-              fill={fill}
-              stroke={stroke}
+              fill="#0000cc"
+              stroke="#000080"
               strokeWidth={18}
             />
-            <text x={0} y={50} textAnchor="middle" fontSize={150} fontWeight="bold" fill="#000080" fontFamily="monospace">
-              ?
+            <text x={0} y={50} textAnchor="middle" fontSize={150} fontWeight="bold" fill="#ffffff" fontFamily="monospace">
+              0
             </text>
           </g>
         );

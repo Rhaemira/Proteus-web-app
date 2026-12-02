@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { pinKey, stepSimulation } from './logicSim';
 import {
   BINARY_COUNTER_LAB4_SAMPLE,
+  COUNTER_7408_PHOTO_SAMPLE,
   COUNTER_7SEG_SAMPLE,
   FULL_ADDER_SAMPLE,
   LOGIC_GATES_74LS_SAMPLE,
   LOGIC_GATES_BENCH,
+  SEVEN_GATES_LAB_SAMPLE,
 } from '../data/sampleCircuits';
 import { PlacedComponent } from '../types/proteus';
 
@@ -191,3 +193,77 @@ test('74LS Binary Logic DIP ICs sample computes AND, OR, NAND, XOR, NOT + Voltme
   assert.equal(snap.pinLevels[pinKey('ic-u4-p', 'IN')], 0);
   assert.equal(snap.pinLevels[pinKey('ic-cmp-p', 'IN')], 1);
 });
+
+test('Photo 1 Mod-10 Counter (7408 + JKFF + 74LS47) counts 0..9, wraps to 0, and halts when switch closes', () => {
+  const c7408 = cloneProject(COUNTER_7408_PHOTO_SAMPLE);
+  // Start at 600ms (LOW clock phase)
+  let snap = stepSimulation(c7408.components, c7408.wires, c7408.junctions, c7408.wireLabels, null, 600);
+
+  const readBcd = (s: typeof snap) =>
+    (s.pinLevels[pinKey('p1-u1', 'Q')] === 1 ? 1 : 0) +
+    (s.pinLevels[pinKey('p1-u2', 'Q')] === 1 ? 2 : 0) +
+    (s.pinLevels[pinKey('p1-u3', 'Q')] === 1 ? 4 : 0) +
+    (s.pinLevels[pinKey('p1-u4', 'Q')] === 1 ? 8 : 0);
+
+  assert.equal(readBcd(snap), 0);
+  assert.equal(snap.pinLevels[pinKey('p1-ds1', 'COM')], 1);
+  assert.equal(snap.pinLevels[pinKey('p1-u1', 'J')], 1);
+
+  for (let expected = 1; expected <= 9; expected++) {
+    snap = stepSimulation(c7408.components, c7408.wires, c7408.junctions, c7408.wireLabels, snap, 500);
+    assert.equal(readBcd(snap), expected, `Expected BCD ${expected}`);
+    snap = stepSimulation(c7408.components, c7408.wires, c7408.junctions, c7408.wireLabels, snap, 500);
+    assert.equal(readBcd(snap), expected);
+  }
+
+  // 10th rising edge -> wraps 9 -> 0 via U9 (7408) reset gate
+  snap = stepSimulation(c7408.components, c7408.wires, c7408.junctions, c7408.wireLabels, snap, 500);
+  assert.equal(readBcd(snap), 0);
+
+  // Close switch -> pulls R1+Switch node to GND -> U1.J = 0 -> counter holds at 0
+  snap = stepSimulation(c7408.components, c7408.wires, c7408.junctions, c7408.wireLabels, snap, 500);
+  c7408.components.find((c) => c.id === 'p1-sw1')!.state = { closed: true };
+  snap = stepSimulation(c7408.components, c7408.wires, c7408.junctions, c7408.wireLabels, snap, 500);
+  assert.equal(snap.pinLevels[pinKey('p1-u1', 'J')], 0);
+  assert.equal(readBcd(snap), 0);
+});
+
+test('Photo 2 7-Gate Verification Lab computes 74LS08/32/86/00/02/04 and 4077 XNOR accurately', () => {
+  const lab = cloneProject(SEVEN_GATES_LAB_SAMPLE);
+
+  // Initial state: all inputs 0
+  let snap = stepSimulation(lab.components, lab.wires, lab.junctions, lab.wireLabels, null, 50);
+  assert.equal(snap.pinLevels[pinKey('sg-u1-p', 'IN')], 0); // 74LS08 AND(0,0)=0
+  assert.equal(snap.pinLevels[pinKey('sg-u3-p', 'IN')], 0); // 74LS32 OR(0,0)=0
+  assert.equal(snap.pinLevels[pinKey('sg-u6-p', 'IN')], 0); // 74LS86 XOR(0,0)=0
+  assert.equal(snap.pinLevels[pinKey('sg-u4-p', 'IN')], 1); // 74LS00 NAND(0,0)=1
+  assert.equal(snap.pinLevels[pinKey('sg-u5-p', 'IN')], 1); // 74LS02 NOR(0,0)=1
+  assert.equal(snap.pinLevels[pinKey('sg-u8-p', 'IN')], 1); // 4077 XNOR(0,0)=1
+  assert.equal(snap.pinLevels[pinKey('sg-u2-p', 'IN')], 1); // 74LS04 NOT(0)=1
+
+  // Set all first inputs to 1 (0/1 for 2-input gates, 1 for NOT)
+  for (const id of ['sg-u1-a', 'sg-u3-a', 'sg-u6-a', 'sg-u4-a', 'sg-u5-a', 'sg-u8-a', 'sg-u2-a']) {
+    lab.components.find((c) => c.id === id)!.state = { logicValue: 1 };
+  }
+  snap = stepSimulation(lab.components, lab.wires, lab.junctions, lab.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('sg-u1-p', 'IN')], 0); // AND(1,0)=0
+  assert.equal(snap.pinLevels[pinKey('sg-u3-p', 'IN')], 1); // OR(1,0)=1
+  assert.equal(snap.pinLevels[pinKey('sg-u6-p', 'IN')], 1); // XOR(1,0)=1
+  assert.equal(snap.pinLevels[pinKey('sg-u4-p', 'IN')], 1); // NAND(1,0)=1
+  assert.equal(snap.pinLevels[pinKey('sg-u5-p', 'IN')], 0); // NOR(1,0)=0
+  assert.equal(snap.pinLevels[pinKey('sg-u8-p', 'IN')], 0); // XNOR(1,0)=0
+  assert.equal(snap.pinLevels[pinKey('sg-u2-p', 'IN')], 0); // NOT(1)=0
+
+  // Set all second inputs to 1 (1/1 for 2-input gates)
+  for (const id of ['sg-u1-b', 'sg-u3-b', 'sg-u6-b', 'sg-u4-b', 'sg-u5-b', 'sg-u8-b']) {
+    lab.components.find((c) => c.id === id)!.state = { logicValue: 1 };
+  }
+  snap = stepSimulation(lab.components, lab.wires, lab.junctions, lab.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('sg-u1-p', 'IN')], 1); // AND(1,1)=1
+  assert.equal(snap.pinLevels[pinKey('sg-u3-p', 'IN')], 1); // OR(1,1)=1
+  assert.equal(snap.pinLevels[pinKey('sg-u6-p', 'IN')], 0); // XOR(1,1)=0
+  assert.equal(snap.pinLevels[pinKey('sg-u4-p', 'IN')], 0); // NAND(1,1)=0
+  assert.equal(snap.pinLevels[pinKey('sg-u5-p', 'IN')], 0); // NOR(1,1)=0
+  assert.equal(snap.pinLevels[pinKey('sg-u8-p', 'IN')], 1); // XNOR(1,1)=1
+});
+

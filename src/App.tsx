@@ -20,7 +20,7 @@ import { buildOrthogonalPath, hitTestWire, snapPoint } from './utils/geometry';
 import { MenuBar } from './components/MenuBar';
 import { ModeToolbar } from './components/ModeToolbar';
 import { LeftSidebar } from './components/LeftSidebar';
-import { SchematicCanvas, ViewportState } from './components/SchematicCanvas';
+import { SchematicCanvas, MAX_ZOOM, MIN_ZOOM, ViewportState } from './components/SchematicCanvas';
 import { TransportBar } from './components/TransportBar';
 import { PickDevicesModal } from './components/PickDevicesModal';
 import { EditComponentModal } from './components/EditComponentModal';
@@ -43,11 +43,16 @@ const DEFAULT_PICKED_DEVICES = [
   'JKFF',
   'RES',
   '74LS00',
+  '74LS02',
   '74LS04',
   '74LS08',
   '74LS11',
   '74LS32',
   '74LS86',
+  '74LS266',
+  '4077',
+  '7404',
+  '7408',
   '74LS74',
   '74LS90',
   '74LS161',
@@ -104,7 +109,7 @@ export default function App() {
   const [placementMirrorY, setPlacementMirrorY] = useState(false);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [gridStyle, setGridStyle] = useState<GridStyle>('dots');
+  const [gridStyle, setGridStyle] = useState<GridStyle>('lines');
   const [showPinLogic, setShowPinLogic] = useState(true);
   const [showWireLogicColor, setShowWireLogicColor] = useState(true);
 
@@ -133,6 +138,7 @@ export default function App() {
   const [openInstrumentIds, setOpenInstrumentIds] = useState<string[]>([]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pointerCanvasPosRef = useRef<Point | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Persist project automatically
@@ -478,14 +484,46 @@ export default function App() {
     });
   }, [commitProject, selectedIds]);
 
+  const zoomAtPoint = useCallback((factor: number, canvasPt?: Point | null) => {
+    setViewport((v) => {
+      const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, v.zoom * factor));
+      if (!canvasPt) {
+        return { ...v, zoom: nextZoom };
+      }
+      const oldScale = 0.2 * v.zoom;
+      const newScale = 0.2 * nextZoom;
+      const worldX = (canvasPt.x - v.width / 2) / oldScale + v.panX;
+      const worldY = (canvasPt.y - v.height / 2) / oldScale + v.panY;
+      const nextPanX = worldX - (canvasPt.x - v.width / 2) / newScale;
+      const nextPanY = worldY - (canvasPt.y - v.height / 2) / newScale;
+      return { ...v, zoom: nextZoom, panX: nextPanX, panY: nextPanY };
+    });
+  }, []);
+
+  const handleCenterAtCursor = useCallback(() => {
+    const pt = pointerCanvasPosRef.current;
+    if (pt) {
+      setViewport((v) => {
+        const scale = 0.2 * v.zoom;
+        const wx = (pt.x - v.width / 2) / scale + v.panX;
+        const wy = (pt.y - v.height / 2) / scale + v.panY;
+        return { ...v, panX: wx, panY: wy };
+      });
+      setStatusMessage('Centered sheet at cursor (F5)');
+    } else {
+      setViewport((v) => ({ ...v, panX: 0, panY: 0 }));
+      setStatusMessage('Centered sheet at origin (0, 0)');
+    }
+  }, []);
+
   const handleZoomFit = useCallback(() => {
     setViewport((v) => {
       const fitZoom = Math.min(
         (v.width - 40) / (10400 * 0.2),
         (v.height - 40) / (7200 * 0.2),
-        1.1
+        1.25
       );
-      return { ...v, panX: 0, panY: 0, zoom: Math.max(0.3, fitZoom) };
+      return { ...v, panX: 0, panY: 0, zoom: Math.max(MIN_ZOOM, fitZoom) };
     });
   }, []);
 
@@ -592,12 +630,15 @@ export default function App() {
         handleMirror('x');
       } else if (e.key === 'y' || e.key === 'Y') {
         handleMirror('y');
+      } else if (e.key === 'F5') {
+        e.preventDefault();
+        handleCenterAtCursor();
       } else if (e.key === 'F6') {
         e.preventDefault();
-        setViewport((v) => ({ ...v, zoom: Math.min(3.5, v.zoom * 1.2) }));
+        zoomAtPoint(1.25, pointerCanvasPosRef.current);
       } else if (e.key === 'F7') {
         e.preventDefault();
-        setViewport((v) => ({ ...v, zoom: Math.max(0.25, v.zoom / 1.2) }));
+        zoomAtPoint(1 / 1.25, pointerCanvasPosRef.current);
       } else if (e.key === 'F8') {
         e.preventDefault();
         handleZoomFit();
@@ -613,6 +654,7 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    handleCenterAtCursor,
     handleCopySelected,
     handleDeleteIds,
     handleMirror,
@@ -625,6 +667,7 @@ export default function App() {
     handleZoomFit,
     selectedIds,
     simStatus,
+    zoomAtPoint,
   ]);
 
   const handleModeChange = (mode: ToolMode) => {
@@ -674,6 +717,7 @@ export default function App() {
       <MenuBar
         projectTitle={project.title}
         activeTab={activeTab}
+        activeMode={activeMode}
         onTabChange={setActiveTab}
         canUndo={history.length > 0}
         canRedo={future.length > 0}
@@ -695,10 +739,19 @@ export default function App() {
         onRotateCCW={() => handleRotate(-1)}
         onMirrorX={() => handleMirror('x')}
         onMirrorY={() => handleMirror('y')}
-        onZoomIn={() => setViewport((v) => ({ ...v, zoom: Math.min(3.5, v.zoom * 1.2) }))}
-        onZoomOut={() => setViewport((v) => ({ ...v, zoom: Math.max(0.25, v.zoom / 1.2) }))}
+        onZoomIn={() => zoomAtPoint(1.25)}
+        onZoomOut={() => zoomAtPoint(1 / 1.25)}
         onZoomFit={handleZoomFit}
-        onCycleGrid={() => setGridStyle((s) => (s === 'dots' ? 'lines' : s === 'lines' ? 'none' : 'dots'))}
+        onCenterAtCursor={handleCenterAtCursor}
+        onTogglePanMode={() => {
+          setActiveMode((m) => (m === 'pan' ? 'selection' : 'pan'));
+          setStatusMessage('Pan Mode — drag sheet to move view (Esc to exit)');
+        }}
+        onToggleZoomAreaMode={() => {
+          setActiveMode((m) => (m === 'zoom_area' ? 'selection' : 'zoom_area'));
+          setStatusMessage('Zoom to Area — drag a box around the region to zoom in');
+        }}
+        onCycleGrid={() => setGridStyle((s) => (s === 'lines' ? 'dots' : s === 'dots' ? 'none' : 'lines'))}
         onTogglePinLogic={() => setShowPinLogic((p) => !p)}
         onToggleWireLogicColor={() => setShowWireLogicColor((w) => !w)}
         onOpenPickDevices={() => setIsPickOpen(true)}
@@ -749,6 +802,7 @@ export default function App() {
             wires={project.wires}
             viewport={viewport}
             onPanTo={(wx, wy) => setViewport((v) => ({ ...v, panX: wx, panY: wy }))}
+            onZoomStepAtCenter={(factor) => zoomAtPoint(factor)}
           />
 
           <SchematicCanvas
@@ -783,6 +837,10 @@ export default function App() {
             onRotateComponent={(id, dir) => handleRotate(dir, id)}
             onMirrorComponent={(id, axis) => handleMirror(axis, id)}
             onSetStatusMessage={setStatusMessage}
+            onModeChange={setActiveMode}
+            onPointerCanvasPos={(pt) => {
+              pointerCanvasPosRef.current = pt;
+            }}
             canvasRefExternal={canvasRef}
           />
         </div>

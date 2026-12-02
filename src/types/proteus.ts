@@ -172,7 +172,9 @@ export type ToolMode =
   | 'generator'
   | 'probe'
   | 'instrument'
-  | 'text';
+  | 'text'
+  | 'pan'
+  | 'zoom_area';
 
 export type GridStyle = 'dots' | 'lines' | 'none';
 
