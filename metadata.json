@@ -1,0 +1,6 @@
+{
+  "name": "Proteus 8 Professional - ISIS Schematic Capture",
+  "description": "Schematic capture and interactive digital logic circuit simulator for macOS and web browsers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

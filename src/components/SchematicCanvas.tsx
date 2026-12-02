@@ -1,0 +1,1736 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  GridStyle,
+  Junction,
+  LogicLevel,
+  PlacedComponent,
+  Point,
+  Rotation,
+  SchematicProject,
+  SimulationSnapshot,
+  SimulationStatus,
+  ToolMode,
+  Wire,
+} from '../types/proteus';
+import { DEVICE_MAP, getDeviceDef } from '../data/deviceLibrary';
+import {
+  buildOrthogonalPath,
+  getComponentBounds,
+  getComponentWorldPins,
+  GRID_STEP,
+  hitTestComponent,
+  hitTestPin,
+  hitTestWire,
+  isPointOnSegment,
+  SHEET_HALF_H,
+  SHEET_HALF_W,
+  simplifyWirePoints,
+  snapPoint,
+} from '../utils/geometry';
+import { pinKey } from '../engine/logicSim';
+
+export interface ViewportState {
+  panX: number;
+  panY: number;
+  zoom: number;
+  width: number;
+  height: number;
+}
+
+interface SchematicCanvasProps {
+  project: SchematicProject;
+  simStatus: SimulationStatus;
+  simSnapshot: SimulationSnapshot | null;
+  activeMode: ToolMode;
+  activeDeviceType: string | null;
+  placementRotation: Rotation;
+  placementMirrorX: boolean;
+  placementMirrorY: boolean;
+  selectedIds: string[];
+  gridStyle: GridStyle;
+  showPinLogic: boolean;
+  showWireLogicColor: boolean;
+  viewport: ViewportState;
+  onViewportChange: (next: ViewportState) => void;
+  onCursorMove: (coord: Point) => void;
+  onSelectIds: (ids: string[]) => void;
+  onPlaceComponent: (deviceType: string, x: number, y: number) => void;
+  onMoveComponent: (id: string, newX: number, newY: number, oldX: number, oldY: number) => void;
+  onAddWire: (points: Point[], startPinCoord?: Point, endPinCoord?: Point, endOnWire?: boolean) => void;
+  onAddJunction: (x: number, y: number) => void;
+  onAddWireLabel: (x: number, y: number, text: string) => void;
+  onAddTextAnnotation: (x: number, y: number, text: string) => void;
+  onToggleInteractive: (id: string, pressed?: boolean) => void;
+  onEditComponent: (comp: PlacedComponent) => void;
+  onOpenInstrument: (comp: PlacedComponent) => void;
+  onDeleteById: (id: string) => void;
+  onRotateComponent: (id: string, dir: 1 | -1) => void;
+  onMirrorComponent: (id: string, axis: 'x' | 'y') => void;
+  onSetStatusMessage: (msg: string) => void;
+  canvasRefExternal?: React.RefObject<HTMLCanvasElement | null>;
+}
+
+const BASE_PX_PER_THOU = 0.2;
+
+function levelToColor(level: LogicLevel | undefined, defaultColor = '#007a00'): string {
+  if (level === 1) return '#dc2626';
+  if (level === 0) return '#2563eb';
+  if (level === 'X') return '#d97706';
+  if (level === 'Z') return '#64748b';
+  return defaultColor;
+}
+
+export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
+  project,
+  simStatus,
+  simSnapshot,
+  activeMode,
+  activeDeviceType,
+  placementRotation,
+  placementMirrorX,
+  placementMirrorY,
+  selectedIds,
+  gridStyle,
+  showPinLogic,
+  showWireLogicColor,
+  viewport,
+  onViewportChange,
+  onCursorMove,
+  onSelectIds,
+  onPlaceComponent,
+  onMoveComponent,
+  onAddWire,
+  onAddJunction,
+  onAddWireLabel,
+  onAddTextAnnotation,
+  onToggleInteractive,
+  onEditComponent,
+  onOpenInstrument,
+  onDeleteById,
+  onRotateComponent,
+  onMirrorComponent,
+  onSetStatusMessage,
+  canvasRefExternal,
+}) => {
+  const internalCanvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasRef = canvasRefExternal ?? internalCanvasRef;
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const [mouseWorld, setMouseWorld] = useState<Point>({ x: 0, y: 0 });
+  const [hoveredPin, setHoveredPin] = useState<{ x: number; y: number; name: string } | null>(null);
+  const [wireDraft, setWireDraft] = useState<Point[] | null>(null);
+  const [horizontalFirst, setHorizontalFirst] = useState(true);
+
+  const [inlinePrompt, setInlinePrompt] = useState<{
+    kind: 'wire_label' | 'text';
+    x: number;
+    y: number;
+    screenX: number;
+    screenY: number;
+    value: string;
+  } | null>(null);
+
+  const [contextMenu, setContextMenu] = useState<{
+    screenX: number;
+    screenY: number;
+    component?: PlacedComponent;
+    wireId?: string;
+  } | null>(null);
+
+  const panDragRef = useRef<{
+    active: boolean;
+    startClientX: number;
+    startClientY: number;
+    startPanX: number;
+    startPanY: number;
+  } | null>(null);
+
+  const compDragRef = useRef<{
+    id: string;
+    origX: number;
+    origY: number;
+    offsetX: number;
+    offsetY: number;
+    moved: boolean;
+  } | null>(null);
+
+  const buttonHeldRef = useRef<string | null>(null);
+  const spaceHeldRef = useRef(false);
+  const lastRightClickRef = useRef<{ time: number; x: number; y: number }>({ time: 0, x: 0, y: 0 });
+
+  // Measure container size
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      onViewportChange({
+        ...viewport,
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+      });
+    };
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Track Space key for panning and Esc to cancel wire
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+        spaceHeldRef.current = true;
+      }
+      if (e.key === 'Escape') {
+        setWireDraft(null);
+        setContextMenu(null);
+        setInlinePrompt(null);
+      }
+      if (e.key === 'Tab' && wireDraft) {
+        e.preventDefault();
+        setHorizontalFirst((h) => !h);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') spaceHeldRef.current = false;
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [wireDraft]);
+
+  const screenToWorld = useCallback(
+    (clientX: number, clientY: number): Point => {
+      const canvas = canvasRef.current;
+      if (!canvas) return { x: 0, y: 0 };
+      const rect = canvas.getBoundingClientRect();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      const scale = BASE_PX_PER_THOU * viewport.zoom;
+      return {
+        x: (sx - rect.width / 2) / scale + viewport.panX,
+        y: (sy - rect.height / 2) / scale + viewport.panY,
+      };
+    },
+    [canvasRef, viewport]
+  );
+
+  // Draw a single component (used for placed components and ghost preview)
+  const drawComponent = useCallback(
+    (
+      ctx: CanvasRenderingContext2D,
+      comp: PlacedComponent,
+      isSelected: boolean,
+      isGhost: boolean
+    ) => {
+      const def = getDeviceDef(comp.deviceType);
+      if (!def) return;
+
+      const simActive = simStatus !== 'stopped' && simSnapshot !== null;
+      const readPin = (pid: string): LogicLevel | undefined =>
+        simActive ? simSnapshot?.pinLevels[pinKey(comp.id, pid)] : undefined;
+
+      ctx.save();
+      if (isGhost) {
+        ctx.globalAlpha = 0.6;
+      }
+
+      const stroke = isSelected ? '#dc2626' : '#800000';
+      const fill = '#ffffc0';
+
+      // Draw pins first in world coordinates so rotation/mirror aligns cleanly, OR inside transformed context
+      ctx.save();
+      ctx.translate(comp.x, comp.y);
+      ctx.rotate((comp.rotation * Math.PI) / 180);
+      ctx.scale(comp.mirrorX ? -1 : 1, comp.mirrorY ? -1 : 1);
+
+      // Pin leads (flush to component body edge)
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 10;
+      const isInstrumentShape =
+        def.shape === 'INSTRUMENT_SCOPE' ||
+        def.shape === 'INSTRUMENT_LA' ||
+        def.shape === 'INSTRUMENT_METER' ||
+        def.shape === 'INSTRUMENT_COUNTER' ||
+        def.shape === 'INSTRUMENT_PATGEN' ||
+        def.shape === 'INSTRUMENT_TERM';
+      const boxHw =
+        def.shape === 'IC_BOX'
+          ? def.width / 2 - 150
+          : def.shape === '7SEG' || def.shape === '7SEG_BCD'
+          ? def.width / 2 - 140
+          : isInstrumentShape
+          ? def.width / 2 - 40
+          : def.shape === 'LOGICPROBE' || def.shape === 'LOGICPROBE_BIG'
+          ? def.width / 2 - 40
+          : null;
+      const boxHh =
+        def.shape === 'IC_BOX' || def.shape === '7SEG' || def.shape === '7SEG_BCD'
+          ? def.height / 2 - 120
+          : isInstrumentShape
+          ? def.height / 2 - 40
+          : def.shape === 'LOGICPROBE' || def.shape === 'LOGICPROBE_BIG'
+          ? def.height / 2 - 40
+          : null;
+
+      for (const pin of def.pins) {
+        let x2 = pin.dx;
+        let y2 = pin.dy;
+        if (def.shape === 'POWER' || def.shape === 'GROUND') {
+          x2 = 0;
+          y2 = 0;
+        } else if (def.shape === 'LOGICSTATE') {
+          x2 = 130;
+          y2 = 0;
+        } else if (def.shape === 'RESISTOR') {
+          x2 = pin.side === 'left' ? -150 : 150;
+        } else if (def.shape === 'VOLTAGE_PROBE') {
+          x2 = -150;
+        } else if (def.shape === 'GENERATOR_BOX') {
+          x2 = 145;
+        } else if (def.shape === 'LED') {
+          x2 = pin.side === 'left' ? -135 : 135;
+        } else if (def.shape === 'CLOCK') {
+          x2 = 145;
+        } else if (def.shape === 'SWITCH' || def.shape === 'BUTTON') {
+          x2 = pin.side === 'left' ? -146 : 146;
+        } else if (boxHw !== null && boxHh !== null) {
+          if (pin.side === 'left') x2 = -boxHw;
+          else if (pin.side === 'right') x2 = boxHw;
+          else if (pin.side === 'top') y2 = -boxHh;
+          else y2 = boxHh;
+        } else {
+          const len = 185;
+          if (pin.side === 'left') x2 = pin.dx + len;
+          else if (pin.side === 'right') x2 = pin.dx - len;
+          else if (pin.side === 'top') y2 = pin.dy + len;
+          else if (pin.side === 'bottom') y2 = pin.dy - len;
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(pin.dx, pin.dy);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Inversion bubble on input/output pin if specified on IC box
+        if (pin.inverted && def.shape === 'IC_BOX') {
+          const bx = pin.side === 'left' ? x2 - 28 : pin.side === 'right' ? x2 + 28 : x2;
+          const by = pin.side === 'top' ? y2 - 28 : pin.side === 'bottom' ? y2 + 28 : y2;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(bx, by, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // Component Symbol Body
+      ctx.strokeStyle = stroke;
+      ctx.fillStyle = fill;
+      ctx.lineWidth = 14;
+
+      switch (def.shape) {
+        case 'AND':
+        case 'NAND': {
+          ctx.beginPath();
+          ctx.moveTo(-220, -180);
+          ctx.lineTo(0, -180);
+          ctx.arc(0, 0, 180, -Math.PI / 2, Math.PI / 2);
+          ctx.lineTo(-220, 180);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          if (def.shape === 'NAND') {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(218, 0, 38, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          break;
+        }
+        case 'OR':
+        case 'NOR':
+        case 'XOR':
+        case 'XNOR': {
+          ctx.beginPath();
+          ctx.moveTo(-220, -180);
+          ctx.quadraticCurveTo(-110, 0, -220, 180);
+          ctx.quadraticCurveTo(30, 180, 195, 0);
+          ctx.quadraticCurveTo(30, -180, -220, -180);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          if (def.shape === 'XOR' || def.shape === 'XNOR') {
+            ctx.beginPath();
+            ctx.moveTo(-275, -180);
+            ctx.quadraticCurveTo(-165, 0, -275, 180);
+            ctx.stroke();
+          }
+          if (def.shape === 'NOR' || def.shape === 'XNOR') {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(232, 0, 38, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          break;
+        }
+        case 'NOT':
+        case 'BUFFER': {
+          ctx.beginPath();
+          ctx.moveTo(-220, -140);
+          ctx.lineTo(155, 0);
+          ctx.lineTo(-220, 140);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          if (def.shape === 'NOT') {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(195, 0, 38, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          break;
+        }
+        case 'RESISTOR': {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 14;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-150, 0);
+          ctx.lineTo(-120, -65);
+          ctx.lineTo(-70, 65);
+          ctx.lineTo(-20, -65);
+          ctx.lineTo(30, 65);
+          ctx.lineTo(80, -65);
+          ctx.lineTo(125, 65);
+          ctx.lineTo(150, 0);
+          ctx.stroke();
+          break;
+        }
+        case 'VOLTAGE_PROBE': {
+          const level = readPin('IN');
+          ctx.fillStyle =
+            level === 1 ? '#fee2e2' : level === 0 ? '#dbeafe' : level === 'X' ? '#fef3c7' : fill;
+          ctx.strokeStyle = stroke;
+          ctx.beginPath();
+          ctx.roundRect(-150, -95, 340, 190, 40);
+          ctx.fill();
+          ctx.stroke();
+          const vLabel =
+            !simActive
+              ? 'V=?'
+              : level === 1
+              ? '+5.00V'
+              : level === 0
+              ? '0.00V'
+              : level === 'X'
+              ? 'ERR'
+              : 'FLT';
+          ctx.fillStyle =
+            level === 1 ? '#b91c1c' : level === 0 ? '#1d4ed8' : level === 'X' ? '#b45309' : '#000080';
+          ctx.font = 'bold 74px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(vLabel, 20, 4);
+          break;
+        }
+        case 'LOGICSTATE': {
+          const val = comp.state?.logicValue === 1 ? 1 : 0;
+          ctx.fillStyle = val === 1 ? '#fee2e2' : '#dbeafe';
+          ctx.fillRect(-160, -130, 290, 260);
+          ctx.strokeRect(-160, -130, 290, 260);
+          // Interactive subtle inner bevel
+          ctx.strokeStyle = val === 1 ? '#dc2626' : '#2563eb';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(-135, -105, 240, 210);
+          ctx.fillStyle = val === 1 ? '#b91c1c' : '#1d4ed8';
+          ctx.font = 'bold 170px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.save();
+          ctx.scale(comp.mirrorX ? -1 : 1, comp.mirrorY ? -1 : 1);
+          ctx.fillText(String(val), comp.mirrorX ? 15 : -15, 8);
+          ctx.restore();
+          break;
+        }
+        case 'LOGICPROBE':
+        case 'LOGICPROBE_BIG': {
+          const level = readPin('IN');
+          const hw = def.width / 2 - 40;
+          const hh = def.height / 2 - 40;
+          ctx.fillStyle =
+            level === 1 ? '#fee2e2' : level === 0 ? '#dbeafe' : level === 'X' ? '#fef3c7' : '#f1f5f9';
+          ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+          ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+          const disp = level === 1 ? '1' : level === 0 ? '0' : level === 'X' ? 'X' : '?';
+          ctx.fillStyle =
+            level === 1 ? '#dc2626' : level === 0 ? '#2563eb' : level === 'X' ? '#d97706' : '#64748b';
+          ctx.font = `bold ${def.shape === 'LOGICPROBE_BIG' ? 210 : 160}px "JetBrains Mono", monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.save();
+          ctx.scale(comp.mirrorX ? -1 : 1, comp.mirrorY ? -1 : 1);
+          ctx.fillText(disp, 0, 8);
+          ctx.restore();
+          break;
+        }
+        case 'LED': {
+          const a = readPin('A');
+          const k = readPin('K');
+          const lit = simActive && a === 1 && k === 0;
+          const baseCol = def.color || '#ef4444';
+          if (lit) {
+            ctx.save();
+            ctx.shadowColor = baseCol;
+            ctx.shadowBlur = 18;
+            ctx.fillStyle = baseCol;
+            ctx.beginPath();
+            ctx.arc(0, 0, 145, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else {
+            ctx.fillStyle = '#e5e7eb';
+            ctx.beginPath();
+            ctx.arc(0, 0, 130, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.strokeStyle = stroke;
+          ctx.beginPath();
+          ctx.arc(0, 0, 135, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Diode triangle
+          ctx.fillStyle = lit ? '#ffffff' : baseCol;
+          ctx.beginPath();
+          ctx.moveTo(-65, -65);
+          ctx.lineTo(65, 0);
+          ctx.lineTo(-65, 65);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(65, -65);
+          ctx.lineTo(65, 65);
+          ctx.stroke();
+          break;
+        }
+        case '7SEG':
+        case '7SEG_BCD': {
+          const hw = def.width / 2 - 140;
+          const hh = def.height / 2 - 120;
+          ctx.fillStyle = '#1f2937';
+          ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+          ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+
+          // Determine active segments [A,B,C,D,E,F,G]
+          let segs = [false, false, false, false, false, false, false];
+          if (simActive) {
+            if (def.shape === '7SEG') {
+              const com = readPin('COM');
+              const isCommonAnode = comp.deviceType === '7SEG-COM-ANODE';
+              if (isCommonAnode && com === 1) {
+                segs = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((s) => readPin(s) === 0);
+              } else if (!isCommonAnode && com === 0) {
+                segs = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((s) => readPin(s) === 1);
+              }
+            } else {
+              const b0 = readPin('D0') === 1 ? 1 : 0;
+              const b1 = readPin('D1') === 1 ? 2 : 0;
+              const b2 = readPin('D2') === 1 ? 4 : 0;
+              const b3 = readPin('D3') === 1 ? 8 : 0;
+              const val = b0 | b1 | b2 | b3;
+              const hexTable: Record<number, number[]> = {
+                0: [1, 1, 1, 1, 1, 1, 0],
+                1: [0, 1, 1, 0, 0, 0, 0],
+                2: [1, 1, 0, 1, 1, 0, 1],
+                3: [1, 1, 1, 1, 0, 0, 1],
+                4: [0, 1, 1, 0, 0, 1, 1],
+                5: [1, 0, 1, 1, 0, 1, 1],
+                6: [1, 0, 1, 1, 1, 1, 1],
+                7: [1, 1, 1, 0, 0, 0, 0],
+                8: [1, 1, 1, 1, 1, 1, 1],
+                9: [1, 1, 1, 1, 0, 1, 1],
+                10: [1, 1, 1, 0, 1, 1, 1],
+                11: [0, 0, 1, 1, 1, 1, 1],
+                12: [1, 0, 0, 1, 1, 1, 0],
+                13: [0, 1, 1, 1, 1, 0, 1],
+                14: [1, 0, 0, 1, 1, 1, 1],
+                15: [1, 0, 0, 0, 1, 1, 1],
+              };
+              segs = (hexTable[val] ?? hexTable[0]).map((v) => v === 1);
+            }
+          }
+
+          const onColor = def.color || '#22c55e';
+          const offColor = '#374151';
+          const drawSeg = (x1: number, y1: number, x2: number, y2: number, active: boolean) => {
+            ctx.save();
+            ctx.strokeStyle = active ? onColor : offColor;
+            if (active) {
+              ctx.shadowColor = onColor;
+              ctx.shadowBlur = 10;
+            }
+            ctx.lineWidth = 38;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.restore();
+          };
+          const sw = hw - 90;
+          const sh = hh - 100;
+          drawSeg(-sw + 25, -sh, sw - 25, -sh, segs[0]); // A
+          drawSeg(sw, -sh + 25, sw, -25, segs[1]); // B
+          drawSeg(sw, 25, sw, sh - 25, segs[2]); // C
+          drawSeg(-sw + 25, sh, sw - 25, sh, segs[3]); // D
+          drawSeg(-sw, 25, -sw, sh - 25, segs[4]); // E
+          drawSeg(-sw, -sh + 25, -sw, -25, segs[5]); // F
+          drawSeg(-sw + 25, 0, sw - 25, 0, segs[6]); // G
+          break;
+        }
+        case 'CLOCK':
+        case 'GENERATOR_BOX': {
+          const outLevel = readPin('OUT');
+          ctx.fillStyle = outLevel === 1 ? '#fee2e2' : fill;
+          ctx.beginPath();
+          ctx.arc(0, 0, 145, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = '#000080';
+          ctx.fillStyle = '#000080';
+          ctx.lineWidth = 14;
+          if (comp.deviceType === 'GEN_DC') {
+            ctx.font = 'bold 90px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('DC', 0, 4);
+          } else if (comp.deviceType === 'GEN_DPULSE') {
+            ctx.beginPath();
+            ctx.moveTo(-85, 45);
+            ctx.lineTo(-35, 45);
+            ctx.lineTo(-35, -45);
+            ctx.lineTo(35, -45);
+            ctx.lineTo(35, 45);
+            ctx.lineTo(85, 45);
+            ctx.stroke();
+          } else if (comp.deviceType === 'GEN_DPATTERN') {
+            ctx.font = 'bold 74px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('101', 0, 4);
+          } else {
+            ctx.beginPath();
+            ctx.moveTo(-85, 40);
+            ctx.lineTo(-85, -40);
+            ctx.lineTo(0, -40);
+            ctx.lineTo(0, 40);
+            ctx.lineTo(85, 40);
+            ctx.lineTo(85, -40);
+            ctx.stroke();
+          }
+          break;
+        }
+        case 'SWITCH': {
+          const closed = Boolean(comp.state?.closed);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-120, 0, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(120, 0, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.lineWidth = 18;
+          ctx.beginPath();
+          ctx.moveTo(-98, 0);
+          ctx.lineTo(108, closed ? 0 : -85);
+          ctx.stroke();
+          break;
+        }
+        case 'BUTTON': {
+          const pressed = Boolean(comp.state?.pressed);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-120, 0, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(120, 0, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.lineWidth = 18;
+          const barY = pressed ? 0 : -65;
+          ctx.beginPath();
+          ctx.moveTo(-110, barY);
+          ctx.lineTo(110, barY);
+          ctx.moveTo(0, barY);
+          ctx.lineTo(0, barY - 60);
+          ctx.moveTo(-50, barY - 60);
+          ctx.lineTo(50, barY - 60);
+          ctx.stroke();
+          break;
+        }
+        case 'POWER': {
+          ctx.strokeStyle = '#000080';
+          ctx.lineWidth = 18;
+          ctx.beginPath();
+          ctx.moveTo(-100, 0);
+          ctx.lineTo(100, 0);
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, 50);
+          ctx.stroke();
+          break;
+        }
+        case 'GROUND': {
+          ctx.strokeStyle = '#000080';
+          ctx.lineWidth = 18;
+          ctx.beginPath();
+          ctx.moveTo(-120, 0);
+          ctx.lineTo(120, 0);
+          ctx.moveTo(-80, 55);
+          ctx.lineTo(80, 55);
+          ctx.moveTo(-40, 110);
+          ctx.lineTo(40, 110);
+          ctx.stroke();
+          break;
+        }
+        case 'TERMINAL_PORT': {
+          ctx.fillStyle = '#e0f2fe';
+          ctx.strokeStyle = '#000080';
+          ctx.beginPath();
+          ctx.moveTo(-150, 0);
+          ctx.lineTo(-80, -70);
+          ctx.lineTo(140, -70);
+          ctx.lineTo(140, 70);
+          ctx.lineTo(-80, 70);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          break;
+        }
+        case 'TERMINAL_INPUT': {
+          ctx.fillStyle = '#dcfce7';
+          ctx.strokeStyle = '#000080';
+          ctx.beginPath();
+          ctx.moveTo(-150, -70);
+          ctx.lineTo(70, -70);
+          ctx.lineTo(150, 0);
+          ctx.lineTo(70, 70);
+          ctx.lineTo(-150, 70);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          break;
+        }
+        case 'TERMINAL_OUTPUT': {
+          ctx.fillStyle = '#fef3c7';
+          ctx.strokeStyle = '#000080';
+          ctx.beginPath();
+          ctx.moveTo(-140, -70);
+          ctx.lineTo(70, -70);
+          ctx.lineTo(150, 0);
+          ctx.lineTo(70, 70);
+          ctx.lineTo(-140, 70);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          break;
+        }
+        case 'TERMINAL_BIDIR': {
+          ctx.fillStyle = '#ede9fe';
+          ctx.strokeStyle = '#000080';
+          ctx.beginPath();
+          ctx.moveTo(-150, 0);
+          ctx.lineTo(-80, -70);
+          ctx.lineTo(80, -70);
+          ctx.lineTo(150, 0);
+          ctx.lineTo(80, 70);
+          ctx.lineTo(-80, 70);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          break;
+        }
+        case 'INSTRUMENT_SCOPE':
+        case 'INSTRUMENT_LA': {
+          const hw = def.width / 2 - 40;
+          const hh = def.height / 2 - 40;
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = isSelected ? '#dc2626' : '#0f172a';
+          ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+          ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = 'bold 54px "Public Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(def.shape === 'INSTRUMENT_SCOPE' ? 'SCOPE' : 'LOGIC', 48, -32);
+          ctx.fillText(def.shape === 'INSTRUMENT_SCOPE' ? '4-CH' : 'ANALYSER', 48, 38);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '48px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          for (const pin of def.pins) {
+            ctx.fillText(pin.name, -hw + 20, pin.dy);
+          }
+          break;
+        }
+        case 'INSTRUMENT_COUNTER': {
+          const hw = def.width / 2 - 40;
+          const hh = def.height / 2 - 40;
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = isSelected ? '#dc2626' : '#0f172a';
+          ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+          ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+          // Mini LCD readout inside component
+          ctx.fillStyle = '#071b14';
+          ctx.fillRect(-50, -hh + 35, hw + 25, hh * 2 - 70);
+          const mem = simActive ? simSnapshot?.componentMemory[comp.id] : undefined;
+          const cntVal = mem?.count ?? 0;
+          const hzVal = ((mem?.hz10 ?? 0) / 10).toFixed(1);
+          ctx.fillStyle = '#4ade80';
+          ctx.font = 'bold 62px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(cntVal).padStart(4, '0'), hw - 35, -35);
+          ctx.font = '46px "JetBrains Mono", monospace';
+          ctx.fillText(`${hzVal}Hz`, hw - 35, 55);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '44px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          for (const pin of def.pins) {
+            ctx.fillText(pin.name, -hw + 18, pin.dy);
+          }
+          break;
+        }
+        case 'INSTRUMENT_METER': {
+          const hw = def.width / 2 - 40;
+          const hh = def.height / 2 - 40;
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = isSelected ? '#dc2626' : '#0f172a';
+          ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+          ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+          ctx.fillStyle = '#062018';
+          ctx.fillRect(-hw + 30, -hh + 30, hw * 2 - 60, hh * 2 - 60);
+          const mem = simActive ? simSnapshot?.componentMemory[comp.id] : undefined;
+          let readout = comp.deviceType === 'DC_VOLTMETER' ? '+0.00V' : '+0.0mA';
+          if (simActive && mem) {
+            if (comp.deviceType === 'DC_VOLTMETER') {
+              const v = (mem.mv ?? 0) / 1000;
+              readout = `${v >= 0 ? '+' : ''}${v.toFixed(2)}V`;
+            } else {
+              const ma = (mem.ua ?? 0) / 1000;
+              readout = `+${ma.toFixed(1)}mA`;
+            }
+          }
+          ctx.fillStyle = '#facc15';
+          ctx.font = 'bold 74px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(readout, 15, 0);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '44px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          for (const pin of def.pins) {
+            if (pin.side === 'left') ctx.fillText(pin.name, -hw + 12, pin.dy);
+          }
+          break;
+        }
+        case 'INSTRUMENT_PATGEN': {
+          const hw = def.width / 2 - 40;
+          const hh = def.height / 2 - 40;
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = isSelected ? '#dc2626' : '#0f172a';
+          ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+          ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+          const word = comp.state?.patternOutputs ?? 0;
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = 'bold 52px "Public Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('PAT', -55, -50);
+          ctx.fillText(`0x${word.toString(16).toUpperCase().padStart(2, '0')}`, -55, 40);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '46px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          for (const pin of def.pins) {
+            ctx.fillText(pin.name, hw - 18, pin.dy);
+          }
+          break;
+        }
+        case 'INSTRUMENT_TERM': {
+          const hw = def.width / 2 - 40;
+          const hh = def.height / 2 - 40;
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = isSelected ? '#dc2626' : '#334155';
+          ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+          ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+          ctx.fillStyle = '#042f2e';
+          ctx.fillRect(-hw + 85, -hh + 30, hw * 2 - 110, hh * 2 - 60);
+          ctx.fillStyle = '#2dd4bf';
+          ctx.font = 'bold 48px "Public Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(comp.deviceType === 'I2C_DEBUGGER' ? 'I2C' : 'TERM', 45, -26);
+          ctx.fillText(comp.deviceType === 'I2C_DEBUGGER' ? 'DEBUG' : 'RX/TX', 45, 34);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '40px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          for (const pin of def.pins) {
+            ctx.fillText(pin.name, -hw + 12, pin.dy);
+          }
+          break;
+        }
+        default: {
+          // IC_BOX
+          const hw = def.width / 2 - 150;
+          const hh = def.height / 2 - 120;
+          ctx.fillStyle = fill;
+          ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+          ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+
+          // Pin names inside box & pin numbers outside
+          ctx.font = '56px "JetBrains Mono", monospace';
+          for (const pin of def.pins) {
+            ctx.fillStyle = '#000080';
+            if (pin.side === 'left') {
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'middle';
+              if (pin.isClock) {
+                ctx.beginPath();
+                ctx.moveTo(-hw, pin.dy - 35);
+                ctx.lineTo(-hw + 45, pin.dy);
+                ctx.lineTo(-hw, pin.dy + 35);
+                ctx.stroke();
+                ctx.fillText(pin.name, -hw + 55, pin.dy);
+              } else {
+                ctx.fillText(pin.name, -hw + 25, pin.dy);
+              }
+              ctx.fillStyle = '#800000';
+              ctx.font = '44px "JetBrains Mono", monospace';
+              ctx.textAlign = 'right';
+              ctx.fillText(pin.number, -hw - 35, pin.dy - 28);
+              ctx.font = '56px "JetBrains Mono", monospace';
+            } else if (pin.side === 'right') {
+              ctx.textAlign = 'right';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(pin.name, hw - 25, pin.dy);
+              ctx.fillStyle = '#800000';
+              ctx.font = '44px "JetBrains Mono", monospace';
+              ctx.textAlign = 'left';
+              ctx.fillText(pin.number, hw + 35, pin.dy - 28);
+              ctx.font = '56px "JetBrains Mono", monospace';
+            } else if (pin.side === 'top') {
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'top';
+              ctx.fillText(pin.name, pin.dx, -hh + 20);
+            } else {
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'bottom';
+              ctx.fillText(pin.name, pin.dx, hh - 20);
+            }
+          }
+          break;
+        }
+      }
+      ctx.restore();
+
+      // Draw Reference (Red) and Value (Blue) upright in world coordinates
+      const bounds = getComponentBounds(comp, def);
+      const isTerminal =
+        def.shape === 'TERMINAL_PORT' ||
+        def.shape === 'TERMINAL_INPUT' ||
+        def.shape === 'TERMINAL_OUTPUT' ||
+        def.shape === 'TERMINAL_BIDIR';
+      ctx.font = 'bold 64px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      if (
+        !comp.hideReference &&
+        comp.reference &&
+        def.shape !== 'GROUND' &&
+        def.shape !== 'POWER' &&
+        !isTerminal
+      ) {
+        ctx.fillStyle = '#cc0000';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(comp.reference, comp.x, bounds.minY - 25);
+      }
+      if (!comp.hideValue && comp.value && def.shape !== 'LOGICSTATE' && def.shape !== 'GROUND') {
+        ctx.fillStyle = '#000099';
+        ctx.textBaseline = def.shape === 'POWER' ? 'bottom' : isTerminal ? 'middle' : 'top';
+        ctx.font = isTerminal ? 'bold 56px "JetBrains Mono", monospace' : '60px "JetBrains Mono", monospace';
+        const valY =
+          def.shape === 'POWER' ? bounds.minY - 10 : isTerminal ? comp.y + 4 : bounds.maxY + 25;
+        ctx.fillText(comp.value, comp.x, valY);
+      }
+
+      // Selection bounding box
+      if (isSelected && !isGhost) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 8;
+        ctx.setLineDash([28, 22]);
+        ctx.strokeRect(
+          bounds.minX - 45,
+          bounds.minY - 45,
+          bounds.maxX - bounds.minX + 90,
+          bounds.maxY - bounds.minY + 90
+        );
+        ctx.setLineDash([]);
+      }
+
+      // Pin logic state squares (Iconic Proteus Red=1, Blue=0, Gray=Z, Yellow=X)
+      if (!isGhost && showPinLogic && simActive) {
+        const worldPins = getComponentWorldPins(comp);
+        for (const wp of worldPins) {
+          const lvl = readPin(wp.pin.id);
+          ctx.fillStyle =
+            lvl === 1 ? '#ef4444' : lvl === 0 ? '#2563eb' : lvl === 'X' ? '#eab308' : '#94a3b8';
+          ctx.fillRect(wp.x - 24, wp.y - 24, 48, 48);
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(wp.x - 24, wp.y - 24, 48, 48);
+        }
+      }
+
+      ctx.restore();
+    },
+    [showPinLogic, simSnapshot, simStatus]
+  );
+
+  // Main render loop
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = viewport.width || canvas.clientWidth;
+    const cssH = viewport.height || canvas.clientHeight;
+    if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+    }
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // Workspace outer background
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(0, 0, cssW, cssH);
+
+    // Apply World Transform
+    const scale = BASE_PX_PER_THOU * viewport.zoom;
+    ctx.translate(cssW / 2, cssH / 2);
+    ctx.scale(scale, scale);
+    ctx.translate(-viewport.panX, -viewport.panY);
+
+    // Sheet drop shadow & cream paper
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+    ctx.fillRect(-SHEET_HALF_W + 60, -SHEET_HALF_H + 60, SHEET_HALF_W * 2, SHEET_HALF_H * 2);
+
+    ctx.fillStyle = '#f8f7eb';
+    ctx.fillRect(-SHEET_HALF_W, -SHEET_HALF_H, SHEET_HALF_W * 2, SHEET_HALF_H * 2);
+
+    // Grid inside sheet
+    if (gridStyle !== 'none') {
+      const step = viewport.zoom < 0.45 ? 500 : GRID_STEP;
+      const startX = -SHEET_HALF_W + 200;
+      const endX = SHEET_HALF_W - 200;
+      const startY = -SHEET_HALF_H + 200;
+      const endY = SHEET_HALF_H - 200;
+
+      if (gridStyle === 'lines') {
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.18)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let gx = startX; gx <= endX; gx += step) {
+          ctx.moveTo(gx, startY);
+          ctx.lineTo(gx, endY);
+        }
+        for (let gy = startY; gy <= endY; gy += step) {
+          ctx.moveTo(startX, gy);
+          ctx.lineTo(endX, gy);
+        }
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#8b95a5';
+        const dotSize = Math.max(8, 1.5 / scale);
+        for (let gx = startX; gx <= endX; gx += step) {
+          for (let gy = startY; gy <= endY; gy += step) {
+            ctx.fillRect(gx - dotSize / 2, gy - dotSize / 2, dotSize, dotSize);
+          }
+        }
+      }
+    }
+
+    // Authentic Proteus Blue Sheet Frame & Zone Markers
+    ctx.strokeStyle = '#000080';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(-SHEET_HALF_W, -SHEET_HALF_H, SHEET_HALF_W * 2, SHEET_HALF_H * 2);
+    ctx.lineWidth = 8;
+    ctx.strokeRect(-SHEET_HALF_W + 140, -SHEET_HALF_H + 140, SHEET_HALF_W * 2 - 280, SHEET_HALF_H * 2 - 280);
+
+    // Zone ticks & numbers 1..4 / A..D
+    ctx.fillStyle = '#000080';
+    ctx.font = 'bold 90px "Public Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const cols = ['1', '2', '3', '4'];
+    const colW = (SHEET_HALF_W * 2 - 280) / 4;
+    cols.forEach((lbl, idx) => {
+      const cx = -SHEET_HALF_W + 140 + colW * (idx + 0.5);
+      ctx.fillText(lbl, cx, -SHEET_HALF_H + 72);
+      ctx.fillText(lbl, cx, SHEET_HALF_H - 72);
+      if (idx > 0) {
+        const tx = -SHEET_HALF_W + 140 + colW * idx;
+        ctx.beginPath();
+        ctx.moveTo(tx, -SHEET_HALF_H);
+        ctx.lineTo(tx, -SHEET_HALF_H + 140);
+        ctx.moveTo(tx, SHEET_HALF_H - 140);
+        ctx.lineTo(tx, SHEET_HALF_H);
+        ctx.stroke();
+      }
+    });
+
+    const rows = ['A', 'B', 'C', 'D'];
+    const rowH = (SHEET_HALF_H * 2 - 280) / 4;
+    rows.forEach((lbl, idx) => {
+      const cy = -SHEET_HALF_H + 140 + rowH * (idx + 0.5);
+      ctx.fillText(lbl, -SHEET_HALF_W + 72, cy);
+      ctx.fillText(lbl, SHEET_HALF_W - 72, cy);
+      if (idx > 0) {
+        const ty = -SHEET_HALF_H + 140 + rowH * idx;
+        ctx.beginPath();
+        ctx.moveTo(-SHEET_HALF_W, ty);
+        ctx.lineTo(-SHEET_HALF_W + 140, ty);
+        ctx.moveTo(SHEET_HALF_W - 140, ty);
+        ctx.lineTo(SHEET_HALF_W, ty);
+        ctx.stroke();
+      }
+    });
+
+    // Classic ISIS Title Block in Bottom-Right
+    const tbW = 2400;
+    const tbH = 560;
+    const tbX = SHEET_HALF_W - 140 - tbW;
+    const tbY = SHEET_HALF_H - 140 - tbH;
+    ctx.fillStyle = '#f8f7eb';
+    ctx.fillRect(tbX, tbY, tbW, tbH);
+    ctx.strokeStyle = '#000080';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(tbX, tbY, tbW, tbH);
+    ctx.beginPath();
+    ctx.moveTo(tbX, tbY + 210);
+    ctx.lineTo(tbX + tbW, tbY + 210);
+    ctx.moveTo(tbX, tbY + 385);
+    ctx.lineTo(tbX + tbW, tbY + 385);
+    ctx.moveTo(tbX + 1650, tbY + 210);
+    ctx.lineTo(tbX + 1650, tbY + tbH);
+    ctx.stroke();
+
+    ctx.fillStyle = '#000080';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 88px "Public Sans", sans-serif';
+    ctx.fillText(project.title.slice(0, 40), tbX + 60, tbY + 110, tbW - 120);
+    ctx.font = '68px "Public Sans", sans-serif';
+    ctx.fillText(`AUTHOR: ${project.author}`, tbX + 60, tbY + 298, 1520);
+    const rawFile = `${project.title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'schematic'}.pdsprj`;
+    const shortFile = rawFile.length > 26 ? `${rawFile.slice(0, 23)}...pdsprj` : rawFile;
+    ctx.fillText(`PATH: ${shortFile}`, tbX + 60, tbY + 472, 1520);
+    ctx.font = '66px "JetBrains Mono", monospace';
+    ctx.fillText(`REV: ${project.revision}`, tbX + 1700, tbY + 298, 640);
+    ctx.fillText(`SHEET: 1 OF 1`, tbX + 1700, tbY + 472, 640);
+
+    // Draw Text Annotations
+    for (const ann of project.annotations) {
+      const hasRtl = /[\u0600-\u06FF]/.test(ann.text);
+      ctx.save();
+      ctx.fillStyle = ann.color || '#000080';
+      ctx.font = `bold ${(ann.fontSize ?? 14) * 5.2}px "Public Sans", sans-serif`;
+      ctx.direction = hasRtl ? 'rtl' : 'ltr';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(ann.text, ann.x, ann.y);
+      ctx.restore();
+    }
+
+    // Draw Wires
+    const simActive = simStatus !== 'stopped' && simSnapshot !== null;
+    for (const wire of project.wires) {
+      if (wire.points.length < 2) continue;
+      const isSelected = selectedIds.includes(wire.id);
+      const wireLevel = simActive ? simSnapshot?.wireLevels[wire.id] : undefined;
+      ctx.strokeStyle = isSelected
+        ? '#ef4444'
+        : showWireLogicColor && simActive
+        ? levelToColor(wireLevel, '#007a00')
+        : '#007a00';
+      ctx.lineWidth = isSelected ? 18 : 12;
+      ctx.lineCap = 'square';
+      ctx.lineJoin = 'miter';
+      ctx.beginPath();
+      wire.points.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.stroke();
+    }
+
+    // Draw Wire Draft Rubberband
+    if (wireDraft && wireDraft.length > 0) {
+      const last = wireDraft[wireDraft.length - 1];
+      const snappedMouse = snapPoint(mouseWorld);
+      const seg = buildOrthogonalPath(last, snappedMouse, horizontalFirst);
+      const fullPreview = [...wireDraft, ...seg.slice(1)];
+      ctx.strokeStyle = '#16a34a';
+      ctx.lineWidth = 12;
+      ctx.setLineDash([32, 20]);
+      ctx.beginPath();
+      fullPreview.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Draw Junction Dots
+    for (const j of project.junctions) {
+      const isSel = selectedIds.includes(j.id);
+      ctx.fillStyle = isSel ? '#ef4444' : '#007a00';
+      ctx.beginPath();
+      ctx.arc(j.x, j.y, 30, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw Wire Labels
+    for (const lbl of project.wireLabels) {
+      ctx.fillStyle = '#000080';
+      ctx.font = 'bold 64px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(lbl.text, lbl.x + 15, lbl.y - 18);
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(lbl.x - 16, lbl.y - 16, 32, 32);
+    }
+
+    // Draw Placed Components
+    for (const comp of project.components) {
+      drawComponent(ctx, comp, selectedIds.includes(comp.id), false);
+    }
+
+    // Draw Ghost Component Preview if placing
+    const canPlaceGhost =
+      (activeMode === 'component' ||
+        activeMode === 'terminal' ||
+        activeMode === 'generator' ||
+        activeMode === 'probe' ||
+        activeMode === 'instrument') &&
+      activeDeviceType &&
+      DEVICE_MAP[activeDeviceType] &&
+      !wireDraft;
+
+    if (canPlaceGhost && activeDeviceType) {
+      const snapped = snapPoint(mouseWorld);
+      const def = DEVICE_MAP[activeDeviceType];
+      const ghost: PlacedComponent = {
+        id: '__ghost__',
+        deviceType: activeDeviceType,
+        reference: def.defaultPrefix + '?',
+        value: def.defaultValue,
+        x: snapped.x,
+        y: snapped.y,
+        rotation: placementRotation,
+        mirrorX: placementMirrorX,
+        mirrorY: placementMirrorY,
+      };
+      drawComponent(ctx, ghost, false, true);
+    }
+
+    // Draw Hovered Pin Snap Square (Classic Proteus Red/Green Cross Box)
+    if (hoveredPin) {
+      ctx.strokeStyle = wireDraft ? '#dc2626' : '#16a34a';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(hoveredPin.x - 42, hoveredPin.y - 42, 84, 84);
+    }
+
+    // Draw Junction cursor preview
+    if (activeMode === 'junction') {
+      const sp = snapPoint(mouseWorld);
+      ctx.fillStyle = 'rgba(0, 122, 0, 0.55)';
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, 32, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }, [
+    activeDeviceType,
+    activeMode,
+    canvasRef,
+    drawComponent,
+    gridStyle,
+    horizontalFirst,
+    hoveredPin,
+    mouseWorld,
+    placementMirrorX,
+    placementMirrorY,
+    placementRotation,
+    project,
+    selectedIds,
+    showWireLogicColor,
+    simSnapshot,
+    simStatus,
+    viewport,
+    wireDraft,
+  ]);
+
+  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    const nextZoom = Math.max(0.25, Math.min(3.5, viewport.zoom * factor));
+
+    const oldScale = BASE_PX_PER_THOU * viewport.zoom;
+    const newScale = BASE_PX_PER_THOU * nextZoom;
+
+    const worldX = (sx - rect.width / 2) / oldScale + viewport.panX;
+    const worldY = (sy - rect.height / 2) / oldScale + viewport.panY;
+
+    const nextPanX = worldX - (sx - rect.width / 2) / newScale;
+    const nextPanY = worldY - (sy - rect.height / 2) / newScale;
+
+    onViewportChange({
+      ...viewport,
+      zoom: nextZoom,
+      panX: nextPanX,
+      panY: nextPanY,
+    });
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (panDragRef.current?.active) {
+      const scale = BASE_PX_PER_THOU * viewport.zoom;
+      const dx = (e.clientX - panDragRef.current.startClientX) / scale;
+      const dy = (e.clientY - panDragRef.current.startClientY) / scale;
+      onViewportChange({
+        ...viewport,
+        panX: panDragRef.current.startPanX - dx,
+        panY: panDragRef.current.startPanY - dy,
+      });
+      return;
+    }
+
+    const wPos = screenToWorld(e.clientX, e.clientY);
+    const snapped = snapPoint(wPos);
+    setMouseWorld(wPos);
+    onCursorMove(snapped);
+
+    if (compDragRef.current) {
+      const nx = snapToGridCoord(wPos.x - compDragRef.current.offsetX);
+      const ny = snapToGridCoord(wPos.y - compDragRef.current.offsetY);
+      const prev = project.components.find((c) => c.id === compDragRef.current?.id);
+      if (prev && (prev.x !== nx || prev.y !== ny)) {
+        compDragRef.current.moved = true;
+        onMoveComponent(prev.id, nx, ny, prev.x, prev.y);
+      }
+      return;
+    }
+
+    const pHit = hitTestPin(wPos, project.components, 55);
+    if (pHit) {
+      setHoveredPin({ x: pHit.worldPin.x, y: pHit.worldPin.y, name: `${pHit.component.reference}.${pHit.worldPin.pin.name}` });
+    } else {
+      setHoveredPin(null);
+    }
+  };
+
+  function snapToGridCoord(v: number): number {
+    return Math.round(v / GRID_STEP) * GRID_STEP;
+  }
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    setContextMenu(null);
+
+    // Middle click or Space+Left click -> Pan
+    if (e.button === 1 || (e.button === 0 && spaceHeldRef.current)) {
+      e.preventDefault();
+      panDragRef.current = {
+        active: true,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startPanX: viewport.panX,
+        startPanY: viewport.panY,
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
+
+    const wPos = screenToWorld(e.clientX, e.clientY);
+    const snapped = snapPoint(wPos);
+
+    // Right click: cancel wire draft, or double-right-click delete, or context menu
+    if (e.button === 2) {
+      e.preventDefault();
+      if (wireDraft) {
+        setWireDraft(null);
+        onSetStatusMessage('Wire placement cancelled');
+        return;
+      }
+
+      const now = Date.now();
+      const isDoubleRight =
+        now - lastRightClickRef.current.time < 320 &&
+        Math.hypot(e.clientX - lastRightClickRef.current.x, e.clientY - lastRightClickRef.current.y) < 12;
+      lastRightClickRef.current = { time: now, x: e.clientX, y: e.clientY };
+
+      const compHit = hitTestComponent(wPos, project.components);
+      const wireHit = !compHit ? hitTestWire(wPos, project.wires, 45) : undefined;
+
+      if (isDoubleRight) {
+        if (compHit) {
+          onDeleteById(compHit.id);
+          return;
+        }
+        if (wireHit) {
+          onDeleteById(wireHit.id);
+          return;
+        }
+      }
+
+      if (compHit || wireHit) {
+        if (compHit) onSelectIds([compHit.id]);
+        else if (wireHit) onSelectIds([wireHit.id]);
+
+        const rect = containerRef.current?.getBoundingClientRect();
+        setContextMenu({
+          screenX: e.clientX - (rect?.left ?? 0),
+          screenY: e.clientY - (rect?.top ?? 0),
+          component: compHit,
+          wireId: wireHit?.id,
+        });
+      }
+      return;
+    }
+
+    if (e.button !== 0) return;
+
+    // 1. Active wire drawing takes precedence
+    if (wireDraft) {
+      const pHit = hitTestPin(wPos, project.components, 55);
+      const target = pHit ? { x: pHit.worldPin.x, y: pHit.worldPin.y } : snapped;
+      const last = wireDraft[wireDraft.length - 1];
+      const seg = buildOrthogonalPath(last, target, horizontalFirst);
+      const merged = simplifyWirePoints([...wireDraft, ...seg.slice(1)]);
+
+      // Check if landing on a pin or an existing wire
+      const wireHit = !pHit ? hitTestWire(target, project.wires, 25) : undefined;
+
+      if (pHit || wireHit) {
+        onAddWire(merged, merged[0], target, Boolean(wireHit));
+        setWireDraft(null);
+        onSetStatusMessage(pHit ? `Connected wire to ${pHit.component.reference}.${pHit.worldPin.pin.name}` : 'Connected wire with junction');
+      } else {
+        setWireDraft(merged);
+      }
+      return;
+    }
+
+    // 2. Check Pin Click FIRST (Proteus allows starting a wire from any pin in Selection or Component mode!)
+    const pinHit = hitTestPin(wPos, project.components, 55);
+    if (pinHit && (activeMode === 'selection' || activeMode === 'component')) {
+      setWireDraft([{ x: pinHit.worldPin.x, y: pinHit.worldPin.y }]);
+      onSetStatusMessage(`Routing wire from ${pinHit.component.reference}.${pinHit.worldPin.pin.name} (Tab to flip corner, Esc to cancel)`);
+      return;
+    }
+
+    // 3. Mode-specific placement
+    if (
+      activeMode === 'component' ||
+      activeMode === 'terminal' ||
+      activeMode === 'generator' ||
+      activeMode === 'probe' ||
+      activeMode === 'instrument'
+    ) {
+      const compHit = hitTestComponent(wPos, project.components);
+      // Allow clicking interactive LOGICSTATE/SWITCH even in component mode if already placed? No, only if in selection mode, or let placement happen on empty space!
+      if (!compHit && activeDeviceType) {
+        onPlaceComponent(activeDeviceType, snapped.x, snapped.y);
+        return;
+      }
+    }
+
+    if (activeMode === 'junction') {
+      onAddJunction(snapped.x, snapped.y);
+      return;
+    }
+
+    if (activeMode === 'wire_label' || activeMode === 'text') {
+      const rect = containerRef.current?.getBoundingClientRect();
+      setInlinePrompt({
+        kind: activeMode === 'wire_label' ? 'wire_label' : 'text',
+        x: snapped.x,
+        y: snapped.y,
+        screenX: e.clientX - (rect?.left ?? 0),
+        screenY: e.clientY - (rect?.top ?? 0),
+        value: '',
+      });
+      return;
+    }
+
+    // 4. Selection / Interactive click
+    const compHit = hitTestComponent(wPos, project.components);
+    if (compHit) {
+      onSelectIds([compHit.id]);
+
+      // Interactive components: LOGICSTATE, SWITCH, BUTTON
+      if (compHit.deviceType === 'LOGICSTATE' || compHit.deviceType === 'SWITCH') {
+        onToggleInteractive(compHit.id);
+        return;
+      }
+      if (compHit.deviceType === 'BUTTON') {
+        buttonHeldRef.current = compHit.id;
+        onToggleInteractive(compHit.id, true);
+        return;
+      }
+
+      // Start dragging component
+      compDragRef.current = {
+        id: compHit.id,
+        origX: compHit.x,
+        origY: compHit.y,
+        offsetX: wPos.x - compHit.x,
+        offsetY: wPos.y - compHit.y,
+        moved: false,
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
+
+    const wireHit = hitTestWire(wPos, project.wires, 45);
+    if (wireHit) {
+      onSelectIds([wireHit.id]);
+      return;
+    }
+
+    const jHit = project.junctions.find((j) => Math.hypot(j.x - wPos.x, j.y - wPos.y) <= 45);
+    if (jHit) {
+      onSelectIds([jHit.id]);
+      return;
+    }
+
+    onSelectIds([]);
+  };
+
+  const handlePointerUp = () => {
+    if (panDragRef.current) {
+      panDragRef.current = null;
+    }
+    if (compDragRef.current) {
+      compDragRef.current = null;
+    }
+    if (buttonHeldRef.current) {
+      onToggleInteractive(buttonHeldRef.current, false);
+      buttonHeldRef.current = null;
+    }
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const wPos = screenToWorld(e.clientX, e.clientY);
+    const compHit = hitTestComponent(wPos, project.components);
+    if (!compHit) return;
+    const def = getDeviceDef(compHit.deviceType);
+    if (def?.placementMode === 'instrument') {
+      onOpenInstrument(compHit);
+    } else if (compHit.deviceType !== 'LOGICSTATE' && compHit.deviceType !== 'SWITCH') {
+      onEditComponent(compHit);
+    }
+  };
+
+  const cursorClass =
+    panDragRef.current?.active || spaceHeldRef.current
+      ? 'cursor-grabbing'
+      : wireDraft || activeMode !== 'selection'
+      ? 'cursor-crosshair'
+      : 'cursor-default';
+
+  return (
+    <div ref={containerRef} className="relative flex-1 overflow-hidden bg-[#cbd5e1]">
+      <canvas
+        ref={canvasRef}
+        data-testid="schematic-canvas"
+        onWheel={handleWheel}
+        onPointerMove={handlePointerMove}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onDoubleClick={handleDoubleClick}
+        onContextMenu={(e) => e.preventDefault()}
+        className={`w-full h-full block ${cursorClass}`}
+      />
+
+      {/* Inline Wire Label / 2D Text Prompt */}
+      {inlinePrompt && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (inlinePrompt.value.trim()) {
+              if (inlinePrompt.kind === 'wire_label') {
+                onAddWireLabel(inlinePrompt.x, inlinePrompt.y, inlinePrompt.value.trim());
+              } else {
+                onAddTextAnnotation(inlinePrompt.x, inlinePrompt.y, inlinePrompt.value.trim());
+              }
+            }
+            setInlinePrompt(null);
+          }}
+          style={{
+            left: Math.min(inlinePrompt.screenX, Math.max(20, viewport.width - 230)),
+            top: Math.min(inlinePrompt.screenY, Math.max(20, viewport.height - 90)),
+          }}
+          className="absolute bg-[#eceef2] border border-[#64748b] proteus-dialog-shadow p-2 z-40 w-[210px] text-[11px]"
+        >
+          <div className="font-semibold text-[#0f172a] mb-1">
+            {inlinePrompt.kind === 'wire_label' ? 'Place Wire Label' : 'Place 2D Text'}
+          </div>
+          <input
+            autoFocus
+            type="text"
+            value={inlinePrompt.value}
+            onChange={(e) => setInlinePrompt({ ...inlinePrompt, value: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setInlinePrompt(null);
+            }}
+            placeholder={inlinePrompt.kind === 'wire_label' ? 'e.g. CLK, DATA0' : 'Label text...'}
+            className="w-full px-2 py-1 bg-white border border-[#8c929d] mb-1.5 font-mono-tabular"
+          />
+          <div className="flex justify-end gap-1">
+            <button type="submit" className="px-2.5 py-0.5 bg-[#f8fafc] border border-[#64748b] hover:bg-[#dce7f7]">
+              OK
+            </button>
+            <button type="button" onClick={() => setInlinePrompt(null)} className="px-2 py-0.5 bg-[#f8fafc] border border-[#8c929d]">
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Authentic Proteus Right-Click Context Menu */}
+      {contextMenu && (
+        <div
+          style={{
+            left: Math.min(contextMenu.screenX, Math.max(20, viewport.width - 190)),
+            top: Math.min(contextMenu.screenY, Math.max(20, viewport.height - 220)),
+          }}
+          className="absolute bg-[#f8f9fa] border border-[#8c929d] shadow-lg py-1 min-w-[178px] z-40 text-[11px]"
+          role="menu"
+        >
+          {contextMenu.component && (
+            <>
+              {getDeviceDef(contextMenu.component.deviceType)?.placementMode === 'instrument' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenInstrument(contextMenu.component!);
+                    setContextMenu(null);
+                  }}
+                  className="w-full px-3 py-1 text-left font-semibold text-[#1e3a8a] hover:bg-[#2563eb] hover:text-white"
+                >
+                  Open Instrument Window
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  onEditComponent(contextMenu.component!);
+                  setContextMenu(null);
+                }}
+                className="w-full px-3 py-1 text-left text-[#111827] hover:bg-[#2563eb] hover:text-white"
+              >
+                Edit Properties...
+              </button>
+              <div className="my-1 border-t border-[#d1d5db]" />
+              <button
+                type="button"
+                onClick={() => {
+                  onRotateComponent(contextMenu.component!.id, 1);
+                  setContextMenu(null);
+                }}
+                className="w-full px-3 py-1 text-left text-[#111827] hover:bg-[#2563eb] hover:text-white"
+              >
+                Rotate Clockwise (+90°)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onRotateComponent(contextMenu.component!.id, -1);
+                  setContextMenu(null);
+                }}
+                className="w-full px-3 py-1 text-left text-[#111827] hover:bg-[#2563eb] hover:text-white"
+              >
+                Rotate Anti-Clockwise (-90°)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onMirrorComponent(contextMenu.component!.id, 'x');
+                  setContextMenu(null);
+                }}
+                className="w-full px-3 py-1 text-left text-[#111827] hover:bg-[#2563eb] hover:text-white"
+              >
+                X-Mirror
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onMirrorComponent(contextMenu.component!.id, 'y');
+                  setContextMenu(null);
+                }}
+                className="w-full px-3 py-1 text-left text-[#111827] hover:bg-[#2563eb] hover:text-white"
+              >
+                Y-Mirror
+              </button>
+              <div className="my-1 border-t border-[#d1d5db]" />
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteById(contextMenu.component!.id);
+                  setContextMenu(null);
+                }}
+                className="w-full px-3 py-1 text-left text-[#b91c1c] hover:bg-[#dc2626] hover:text-white"
+              >
+                Delete Object
+              </button>
+            </>
+          )}
+          {contextMenu.wireId && (
+            <button
+              type="button"
+              onClick={() => {
+                onDeleteById(contextMenu.wireId!);
+                setContextMenu(null);
+              }}
+              className="w-full px-3 py-1 text-left text-[#b91c1c] hover:bg-[#dc2626] hover:text-white"
+            >
+              Delete Wire
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
