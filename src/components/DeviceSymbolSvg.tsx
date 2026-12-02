@@ -80,6 +80,17 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
           </g>
         );
       }
+      case 'NPN':
+        return (
+          <g>
+            <circle cx={-10} cy={0} r={175} fill={fill} stroke={stroke} strokeWidth={18} />
+            <line x1={-300} y1={0} x2={-75} y2={0} stroke={pinColor} strokeWidth={16} />
+            <polyline points="0,-300 0,-145 -75,-55" fill="none" stroke={pinColor} strokeWidth={16} />
+            <polyline points="0,300 0,145 -75,55" fill="none" stroke={pinColor} strokeWidth={16} />
+            <line x1={-75} y1={-105} x2={-75} y2={105} stroke={stroke} strokeWidth={28} />
+            <polygon points="0,145 -44,128 -14,90" fill={stroke} />
+          </g>
+        );
       case 'RESISTOR':
         return (
           <polyline
@@ -264,6 +275,11 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
     <svg viewBox={vb} className={className} aria-label={`${device.name} schematic preview`}>
       {/* Pins */}
       {device.pins.map((pin) => {
+        if (device.shape === 'NPN') {
+          return (
+            <circle key={pin.id} cx={pin.dx} cy={pin.dy} r={22} fill="none" stroke="#008000" strokeWidth={12} />
+          );
+        }
         let x2 = pin.dx;
         let y2 = pin.dy;
         if (device.shape === 'POWER' || device.shape === 'GROUND') {

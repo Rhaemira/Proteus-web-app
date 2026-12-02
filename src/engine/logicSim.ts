@@ -280,6 +280,18 @@ function evalXor2(a: boolean | null, b: boolean | null): LogicLevel {
   return a !== b ? 1 : 0;
 }
 
+function parseResistorOhms(val: string | undefined): number {
+  if (!val) return 10000;
+  const s = val.trim().toLowerCase().replace(/ω|ohm|r$/g, '');
+  const m = s.match(/^([0-9]+(?:\.[0-9]+)?)\s*([km]?)/);
+  if (!m) return 10000;
+  const num = parseFloat(m[1]);
+  if (!Number.isFinite(num) || num <= 0) return 10000;
+  if (m[2] === 'k') return num * 1000;
+  if (m[2] === 'm') return num * 1000000;
+  return num;
+}
+
 /**
  * Evaluates one complete simulation tick (handles strong/weak resistor pull-ups, combinational settling,
  * and edge-triggered sequential updates).
@@ -446,12 +458,23 @@ export function stepSimulation(
           }
           case 'NAND':
           case 'NAND_3':
-          case '74LS00': {
+          case '74LS00':
+          case '4011': {
             setOut(comp.id, 'Q', evalNand(inputLevels.map(toBool)));
+            break;
+          }
+          case '7400': {
+            // Standard TTL: open ('Z') input floats HIGH (1)
+            setOut(
+              comp.id,
+              'Q',
+              evalNand(inputLevels.map((lv) => (lv === 'Z' ? true : toBool(lv))))
+            );
             break;
           }
           case 'OR':
           case 'OR_3':
+          case '7432':
           case '74LS32': {
             setOut(comp.id, 'Q', evalOr(inputLevels.map(toBool)));
             break;
@@ -462,9 +485,14 @@ export function stepSimulation(
             break;
           }
           case 'NOT':
-          case '7404':
           case '74LS04': {
             setOut(comp.id, 'Q', invertLevel(getIn('A')));
+            break;
+          }
+          case '7404': {
+            // Standard TTL: open ('Z') input floats HIGH -> output LOW (0)
+            const a = getIn('A');
+            setOut(comp.id, 'Q', a === 'Z' ? 0 : invertLevel(a));
             break;
           }
           case 'BUFFER': {
@@ -472,6 +500,7 @@ export function stepSimulation(
             break;
           }
           case 'XOR':
+          case '7486':
           case '74LS86': {
             setOut(comp.id, 'Q', evalXor2(toBool(getIn('A')), toBool(getIn('B'))));
             break;
@@ -482,6 +511,36 @@ export function stepSimulation(
             const a = toBool(getIn('A'));
             const b = toBool(getIn('B'));
             setOut(comp.id, 'Q', a === null || b === null ? 'Z' : a === b ? 1 : 0);
+            break;
+          }
+          case '2N2222':
+          case 'NPN': {
+            const bLevel = getIn('B');
+            const eLevel = getIn('E');
+            let baseOn = bLevel === 1;
+            if (bLevel === 'X') {
+              // Handle resistive input summing (e.g., dual 10k base resistors in RTL NOR)
+              const bNet = graph.pinToNet.get(pinKey(comp.id, 'B'));
+              if (bNet !== undefined) {
+                const bPins = graph.netPins.get(bNet) ?? [];
+                const hasStrongZero = bPins.some((pk) => drivenOutputs.get(pk) === 0);
+                if (!hasStrongZero) {
+                  for (const r of resistors) {
+                    const n1 = graph.pinToNet.get(pinKey(r.id, '1'));
+                    const n2 = graph.pinToNet.get(pinKey(r.id, '2'));
+                    if (n1 === bNet && n2 !== undefined && netValues.get(n2) === 1) {
+                      baseOn = true;
+                      break;
+                    }
+                    if (n2 === bNet && n1 !== undefined && netValues.get(n1) === 1) {
+                      baseOn = true;
+                      break;
+                    }
+                  }
+                }
+              }
+            }
+            setOut(comp.id, 'C', baseOn && eLevel === 0 ? 0 : 'Z');
             break;
           }
           case '74LS00N':
@@ -638,6 +697,109 @@ export function stepSimulation(
               const active = g1 === 1 && idx === sel;
               setOut(comp.id, `Y${idx}`, active ? 0 : 1);
             }
+            break;
+          }
+          case '74138': {
+            const g1 = getIn('G1') === 'Z' ? 1 : getIn('G1');
+            const g2a = getIn('G2A') === 'Z' ? 0 : getIn('G2A');
+            const g2b = getIn('G2B') === 'Z' ? 0 : getIn('G2B');
+            const a = getIn('A') === 1 ? 1 : 0;
+            const b = getIn('B') === 1 ? 2 : 0;
+            const c = getIn('C') === 1 ? 4 : 0;
+            const sel = a | b | c;
+            const en = g1 === 1 && g2a === 0 && g2b === 0;
+            for (let idx = 0; idx < 8; idx++) {
+              setOut(comp.id, `Y${idx}`, en && idx === sel ? 0 : 1);
+            }
+            break;
+          }
+          case '74155': {
+            const a = getIn('A') === 1 ? 1 : 0;
+            const b = getIn('B') === 1 ? 2 : 0;
+            const sel = a | b;
+            const en1 = getIn('1C') === 1 && getIn('1G') !== 1;
+            const en2 = getIn('2C') === 0 && getIn('2G') !== 1;
+            for (let idx = 0; idx < 4; idx++) {
+              setOut(comp.id, `1Y${idx}`, en1 && idx === sel ? 0 : 1);
+              setOut(comp.id, `2Y${idx}`, en2 && idx === sel ? 0 : 1);
+            }
+            break;
+          }
+          case '74153': {
+            const a = getIn('A') === 1 ? 1 : 0;
+            const b = getIn('B') === 1 ? 2 : 0;
+            const sel = a | b;
+            const g1 = getIn('1G') === 1 ? 1 : 0;
+            const g2 = getIn('2G') === 1 ? 1 : 0;
+            setOut(comp.id, '1Y', g1 === 1 ? 0 : getIn(`1C${sel}`));
+            setOut(comp.id, '2Y', g2 === 1 ? 0 : getIn(`2C${sel}`));
+            break;
+          }
+          case '7485':
+          case '74LS85': {
+            const aVal =
+              (getIn('A0') === 1 ? 1 : 0) |
+              (getIn('A1') === 1 ? 2 : 0) |
+              (getIn('A2') === 1 ? 4 : 0) |
+              (getIn('A3') === 1 ? 8 : 0);
+            const bVal =
+              (getIn('B0') === 1 ? 1 : 0) |
+              (getIn('B1') === 1 ? 2 : 0) |
+              (getIn('B2') === 1 ? 4 : 0) |
+              (getIn('B3') === 1 ? 8 : 0);
+            if (aVal > bVal) {
+              setOut(comp.id, 'QA_GT_B', 1);
+              setOut(comp.id, 'QA_EQ_B', 0);
+              setOut(comp.id, 'QA_LT_B', 0);
+            } else if (aVal < bVal) {
+              setOut(comp.id, 'QA_GT_B', 0);
+              setOut(comp.id, 'QA_EQ_B', 0);
+              setOut(comp.id, 'QA_LT_B', 1);
+            } else {
+              const gtRaw = getIn('IA_GT_B');
+              const eqRaw = getIn('IA_EQ_B');
+              const ltRaw = getIn('IA_LT_B');
+              const allFloat = gtRaw === 'Z' && eqRaw === 'Z' && ltRaw === 'Z';
+              const iGt = gtRaw === 1;
+              const iEq = allFloat ? true : eqRaw === 1;
+              const iLt = ltRaw === 1;
+              if (iEq) {
+                setOut(comp.id, 'QA_GT_B', 0);
+                setOut(comp.id, 'QA_EQ_B', 1);
+                setOut(comp.id, 'QA_LT_B', 0);
+              } else if (iGt && !iLt) {
+                setOut(comp.id, 'QA_GT_B', 1);
+                setOut(comp.id, 'QA_EQ_B', 0);
+                setOut(comp.id, 'QA_LT_B', 0);
+              } else if (!iGt && iLt) {
+                setOut(comp.id, 'QA_GT_B', 0);
+                setOut(comp.id, 'QA_EQ_B', 0);
+                setOut(comp.id, 'QA_LT_B', 1);
+              } else if (!iGt && !iLt) {
+                setOut(comp.id, 'QA_GT_B', 1);
+                setOut(comp.id, 'QA_EQ_B', 0);
+                setOut(comp.id, 'QA_LT_B', 1);
+              } else {
+                setOut(comp.id, 'QA_GT_B', 0);
+                setOut(comp.id, 'QA_EQ_B', 0);
+                setOut(comp.id, 'QA_LT_B', 0);
+              }
+            }
+            break;
+          }
+          case '74147':
+          case '74LS147': {
+            let activeDec = 0;
+            for (let i = 9; i >= 1; i--) {
+              if (getIn(`I${i}`) === 0) {
+                activeDec = i;
+                break;
+              }
+            }
+            setOut(comp.id, 'Q0', activeDec & 1 ? 0 : 1);
+            setOut(comp.id, 'Q1', activeDec & 2 ? 0 : 1);
+            setOut(comp.id, 'Q2', activeDec & 4 ? 0 : 1);
+            setOut(comp.id, 'Q3', activeDec & 8 ? 0 : 1);
             break;
           }
           case 'HALF_ADDER': {
@@ -858,23 +1020,110 @@ export function stepSimulation(
           mem.lastEdgeMs = simTimeMs;
         }
       }
-    } else if (comp.deviceType === 'DC_VOLTMETER') {
-      const pos = readIn('POS');
-      const neg = readIn('NEG');
-      if ((pos === 0 || pos === 1) && (neg === 0 || neg === 1)) {
-        mem.mv = (pos - neg) * 5000;
-        mem.valid = 1;
-      } else if (pos === 0 || pos === 1) {
-        // If NEG is unconnected, still indicate high-Z floating or referenced
-        mem.mv = pos * 5000;
-        mem.valid = neg === 'Z' ? 0 : 1;
+    } else if (comp.deviceType === 'DC_VOLTMETER' || comp.deviceType === 'DC_AMMETER') {
+      const compMap = new Map(components.map((c) => [c.id, c]));
+      const inspectNet = (netId: number | undefined, level: LogicLevel) => {
+        if (netId === undefined || (level !== 0 && level !== 1)) {
+          return { family: 'none' as 'rail' | 'ttl' | 'cmos' | 'none', loadOhms: null as number | null, hasLed: false };
+        }
+        const pkeys = graph.netPins.get(netId) ?? [];
+        let family: 'rail' | 'ttl' | 'cmos' | 'none' = 'none';
+        for (const pk of pkeys) {
+          const cid = pk.split(':')[0];
+          const drvComp = compMap.get(cid);
+          if (!drvComp) continue;
+          const dt = drvComp.deviceType;
+          const def = getDeviceDef(dt);
+          const pDef = def?.pins.find((p) => pinKey(cid, p.id) === pk);
+          if (dt === 'POWER' || dt === 'GROUND' || dt === 'GEN_DC' || dt === 'LOGICSTATE') {
+            family = 'rail';
+            break;
+          }
+          if (pDef && pDef.direction === 'output') {
+            if (dt.startsWith('40')) family = 'cmos';
+            else if (dt.startsWith('74')) family = 'ttl';
+            else family = 'rail';
+          }
+        }
+        // Check for resistive or LED load from this net to GROUND (0)
+        let loadOhms: number | null = null;
+        let hasLed = false;
+        for (const r of resistors) {
+          const n1 = graph.pinToNet.get(pinKey(r.id, '1'));
+          const n2 = graph.pinToNet.get(pinKey(r.id, '2'));
+          const otherNet = n1 === netId ? n2 : n2 === netId ? n1 : undefined;
+          if (otherNet === undefined) continue;
+          const otherVal = netValues.get(otherNet);
+          if (otherVal === 0) {
+            loadOhms = parseResistorOhms(r.value);
+            break;
+          }
+          // Check if resistor feeds an LED whose cathode is at 0
+          for (const led of components) {
+            if (!led.deviceType.startsWith('LED')) continue;
+            if (graph.pinToNet.get(pinKey(led.id, 'A')) === otherNet && (currentPinLevels[pinKey(led.id, 'K')] ?? 'Z') === 0) {
+              loadOhms = parseResistorOhms(r.value);
+              hasLed = true;
+              break;
+            }
+          }
+        }
+        return { family, loadOhms, hasLed };
+      };
+
+      const computeNetMv = (pid: string): { mv: number; connected: boolean; family: string; loadOhms: number | null; hasLed: boolean } => {
+        const lvl = readIn(pid);
+        if (lvl !== 0 && lvl !== 1) return { mv: 0, connected: false, family: 'none', loadOhms: null, hasLed: false };
+        const netId = graph.pinToNet.get(pinKey(comp.id, pid));
+        const info = inspectNet(netId, lvl);
+        if (lvl === 0) {
+          const v = info.family === 'ttl' ? 200 : info.family === 'cmos' ? 20 : 0;
+          return { mv: v, connected: true, ...info };
+        }
+        if (info.family === 'rail') return { mv: 5000, connected: true, ...info };
+        if (info.family === 'cmos') {
+          const v = info.loadOhms !== null ? Math.round((5000 * info.loadOhms) / (info.loadOhms + 150)) : 4980;
+          return { mv: v, connected: true, ...info };
+        }
+        // TTL totem-pole VOH (~3.60V unloaded, ~130 ohm internal pull-up resistance)
+        let v = 3600;
+        if (info.loadOhms !== null) {
+          v = info.hasLed
+            ? 1800 + Math.round(((3600 - 1800) * info.loadOhms) / (info.loadOhms + 130))
+            : Math.round((3600 * info.loadOhms) / (info.loadOhms + 130));
+        }
+        return { mv: v, connected: true, ...info };
+      };
+
+      if (comp.deviceType === 'DC_VOLTMETER') {
+        const pInfo = computeNetMv('POS');
+        const neg = readIn('NEG');
+        const nInfo = computeNetMv('NEG');
+        if (pInfo.connected && nInfo.connected) {
+          mem.mv = pInfo.mv - nInfo.mv;
+          mem.valid = 1;
+        } else if (pInfo.connected) {
+          mem.mv = pInfo.mv;
+          mem.valid = neg === 'Z' ? 0 : 1;
+        } else {
+          mem.mv = 0;
+          mem.valid = 0;
+        }
       } else {
-        mem.mv = 0;
-        mem.valid = 0;
+        // DC_AMMETER (bridges POS and NEG)
+        const pInfo = computeNetMv('POS');
+        const pos = readIn('POS');
+        if (pInfo.loadOhms !== null && pos === 1) {
+          const vEff = pInfo.hasLed ? Math.max(0, pInfo.mv - 1800) : pInfo.mv;
+          mem.ua = Math.round((vEff / pInfo.loadOhms) * 1000);
+        } else if (pInfo.family === 'cmos') {
+          mem.ua = pos === 1 || pos === 0 ? 1 : 0;
+        } else if (pInfo.family === 'ttl') {
+          mem.ua = pos === 0 ? 1600 : pos === 1 ? 40 : 0;
+        } else {
+          mem.ua = pos === 1 ? 12400 : 0;
+        }
       }
-    } else if (comp.deviceType === 'DC_AMMETER') {
-      const pos = readIn('POS');
-      mem.ua = pos === 1 ? 12400 : pos === 0 ? 0 : 0; // ~12.4mA when high load energized
     } else if (comp.deviceType === 'VIRTUAL_TERMINAL') {
       const d0 = readIn('D0') === 1 ? 1 : 0;
       const d1 = readIn('D1') === 1 ? 2 : 0;

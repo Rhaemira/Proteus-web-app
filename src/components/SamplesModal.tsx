@@ -13,8 +13,8 @@ export const SamplesModal: React.FC<SamplesModalProps> = ({ isOpen, onClose, onL
 
   return (
     <div className="fixed inset-0 bg-black/35 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true" aria-labelledby="samples-title">
-      <div className="w-full max-w-[560px] bg-[#eceef2] border border-[#64748b] proteus-dialog-shadow text-[11px]">
-        <div className="px-3 py-1.5 bg-[#dfe2e8] border-b border-[#9da3ae] flex items-center justify-between">
+      <div className="w-full max-w-[600px] max-h-[85vh] flex flex-col bg-[#eceef2] border border-[#64748b] proteus-dialog-shadow text-[11px]">
+        <div className="px-3 py-1.5 bg-[#dfe2e8] border-b border-[#9da3ae] flex items-center justify-between shrink-0">
           <h2 id="samples-title" className="text-[12px] font-semibold text-[#0f172a]">
             Open Sample Schematic Project
           </h2>
@@ -23,7 +23,7 @@ export const SamplesModal: React.FC<SamplesModalProps> = ({ isOpen, onClose, onL
           </button>
         </div>
 
-        <div className="p-3 space-y-2">
+        <div className="p-3 space-y-2 overflow-y-auto flex-1">
           <p className="text-[#334155]">
             Select a pre-wired digital logic laboratory schematic to open in ISIS Schematic Capture:
           </p>
@@ -51,7 +51,7 @@ export const SamplesModal: React.FC<SamplesModalProps> = ({ isOpen, onClose, onL
           </div>
         </div>
 
-        <div className="px-3 py-2 bg-[#dfe2e8] border-t border-[#9da3ae] flex justify-end">
+        <div className="px-3 py-2 bg-[#dfe2e8] border-t border-[#9da3ae] flex justify-end shrink-0">
           <button type="button" onClick={onClose} className="px-4 py-1 bg-[#f8fafc] border border-[#8c929d] hover:bg-[#e2e8f0]">
             Close
           </button>

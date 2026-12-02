@@ -1295,6 +1295,553 @@ export const SEVEN_GATES_LAB_SAMPLE: SchematicProject = {
   annotations: [],
 };
 
+export const FULL_ADDER_SWITCHES_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Lab 1 (Fig 2-29): Full Adder with OR_3 & Pull-Up Switches',
+  author: 'Digital Logic Lab',
+  revision: '2.29',
+  sheetSize: 'A4',
+  components: [
+    { id: 'fa2-vcc', deviceType: 'POWER', reference: 'VCC', value: '+5V', x: -2900, y: -2000, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'fa2-r1', deviceType: 'RES', reference: 'R1', value: '10k', x: -3300, y: -1300, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: 'fa2-r2', deviceType: 'RES', reference: 'R2', value: '10k', x: -2900, y: -1300, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: 'fa2-r3', deviceType: 'RES', reference: 'R3', value: '10k', x: -2500, y: -1300, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: 'fa2-swa', deviceType: 'SWITCH', reference: 'SW1', value: 'a', x: -3800, y: -600, rotation: 0, mirrorX: false, mirrorY: false, state: { closed: false } },
+    { id: 'fa2-swb', deviceType: 'SWITCH', reference: 'SW2', value: 'b', x: -3800, y: -200, rotation: 0, mirrorX: false, mirrorY: false, state: { closed: true } },
+    { id: 'fa2-swc', deviceType: 'SWITCH', reference: 'SW3', value: 'cin', x: -3800, y: 200, rotation: 0, mirrorX: false, mirrorY: false, state: { closed: false } },
+    { id: 'fa2-gnd', deviceType: 'GROUND', reference: 'GND', value: 'GND', x: -4100, y: 700, rotation: 0, mirrorX: false, mirrorY: false },
+
+    { id: 'fa2-u1', deviceType: 'XOR', reference: 'U1', value: 'XOR', x: -800, y: -500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'fa2-u2', deviceType: 'XOR', reference: 'U2', value: 'XOR', x: 500, y: -400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'fa2-u3', deviceType: 'AND', reference: 'U3', value: 'AND', x: -800, y: 500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'fa2-u4', deviceType: 'AND', reference: 'U4', value: 'AND', x: -800, y: 1100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'fa2-u5', deviceType: 'AND', reference: 'U5', value: 'AND', x: -800, y: 1700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'fa2-u6', deviceType: 'OR_3', reference: 'U6', value: 'OR_3', x: 500, y: 1100, rotation: 0, mirrorX: false, mirrorY: false },
+
+    { id: 'fa2-psum', deviceType: 'LOGICPROBE_BIG', reference: 'SUM', value: 'SUM', x: 1500, y: -400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'fa2-pcout', deviceType: 'LOGICPROBE_BIG', reference: 'COUT', value: 'Cout', x: 1500, y: 1100, rotation: 0, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    // VCC & 3x 10k pull-up resistors
+    { id: 'fa2-w1', points: [{ x: -2900, y: -1800 }, { x: -2900, y: -1600 }] },
+    { id: 'fa2-w2', points: [{ x: -3300, y: -1600 }, { x: -2500, y: -1600 }] },
+    // GND bus for switches
+    { id: 'fa2-w3', points: [{ x: -4100, y: -600 }, { x: -4100, y: 500 }] },
+    // Pull-up bottom drops to switches & logic lines a, b, cin
+    { id: 'fa2-w4', points: [{ x: -3300, y: -1000 }, { x: -3300, y: -600 }] },
+    { id: 'fa2-w5', points: [{ x: -2900, y: -1000 }, { x: -2900, y: -200 }] },
+    { id: 'fa2-w6', points: [{ x: -2500, y: -1000 }, { x: -2500, y: 200 }] },
+    // Signal a -> U1.A, U3.A, U4.A
+    { id: 'fa2-w7', points: [{ x: -3500, y: -600 }, { x: -1200, y: -600 }] },
+    { id: 'fa2-w8', points: [{ x: -2000, y: -600 }, { x: -2000, y: 1000 }, { x: -1200, y: 1000 }] },
+    { id: 'fa2-w9', points: [{ x: -2000, y: 400 }, { x: -1200, y: 400 }] },
+    // Signal b -> U1.B, U3.B, U5.A
+    { id: 'fa2-w10', points: [{ x: -3500, y: -200 }, { x: -1500, y: -200 }, { x: -1500, y: -400 }, { x: -1200, y: -400 }] },
+    { id: 'fa2-w11', points: [{ x: -1800, y: -200 }, { x: -1800, y: 1600 }, { x: -1200, y: 1600 }] },
+    { id: 'fa2-w12', points: [{ x: -1800, y: 600 }, { x: -1200, y: 600 }] },
+    // Signal cin -> U2.B, U4.B, U5.B
+    { id: 'fa2-w13', points: [{ x: -3500, y: 200 }, { x: -100, y: 200 }, { x: -100, y: -300 }, { x: 100, y: -300 }] },
+    { id: 'fa2-w14', points: [{ x: -1600, y: 200 }, { x: -1600, y: 1800 }, { x: -1200, y: 1800 }] },
+    { id: 'fa2-w15', points: [{ x: -1600, y: 1200 }, { x: -1200, y: 1200 }] },
+    // Gates interconnections
+    { id: 'fa2-w16', points: [{ x: -400, y: -500 }, { x: 100, y: -500 }] },
+    { id: 'fa2-w17', points: [{ x: 900, y: -400 }, { x: 1200, y: -400 }] },
+    { id: 'fa2-w18', points: [{ x: -400, y: 500 }, { x: -100, y: 500 }, { x: -100, y: 1000 }, { x: 100, y: 1000 }] },
+    { id: 'fa2-w19', points: [{ x: -400, y: 1100 }, { x: 100, y: 1100 }] },
+    { id: 'fa2-w20', points: [{ x: -400, y: 1700 }, { x: -100, y: 1700 }, { x: -100, y: 1200 }, { x: 100, y: 1200 }] },
+    { id: 'fa2-w21', points: [{ x: 900, y: 1100 }, { x: 1200, y: 1100 }] },
+  ],
+  junctions: [
+    { id: 'fa2-j1', x: -2900, y: -1600 },
+    { id: 'fa2-j2', x: -4100, y: -200 },
+    { id: 'fa2-j3', x: -4100, y: 200 },
+    { id: 'fa2-j4', x: -3300, y: -600 },
+    { id: 'fa2-j5', x: -2900, y: -200 },
+    { id: 'fa2-j6', x: -2500, y: 200 },
+    { id: 'fa2-j7', x: -2000, y: -600 },
+    { id: 'fa2-j8', x: -2000, y: 400 },
+    { id: 'fa2-j9', x: -1800, y: -200 },
+    { id: 'fa2-j10', x: -1800, y: 600 },
+    { id: 'fa2-j11', x: -1600, y: 200 },
+    { id: 'fa2-j12', x: -1600, y: 1200 },
+  ],
+  wireLabels: [],
+  annotations: [
+    { id: 'fa2-t1', x: -4100, y: -2400, text: 'آزمایش ۱ (شکل ۲-۲۹): تمام جمع کننده با گیت OR_3 و کلیدهای پول‌آپ', fontSize: 15, color: '#000080' },
+    { id: 'fa2-t2', x: -4100, y: -2200, text: 'Open Switch = 1 (10k Pull-Up) | Closed Switch = 0 (GND)', fontSize: 11, color: '#374151' },
+  ],
+};
+
+export const ENCODER_74147_LAB2_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Lab 2 (Fig 2-39): 74147 Priority Encoder',
+  author: 'Digital Logic Lab',
+  revision: '2.39',
+  sheetSize: 'A4',
+  components: [
+    { id: 'e47-vcc', deviceType: 'POWER', reference: 'VCC', value: '+5V', x: -1400, y: -2100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'e47-gnd', deviceType: 'GROUND', reference: 'GND', value: 'GND', x: -3700, y: 1600, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // 9x 10k Pull-up resistors (vertical, R1..R9 left-to-right; R9 feeds I1, R1 feeds I9 to prevent wire crossings)
+    ...Array.from({ length: 9 }, (_, i) => ({
+      id: `e47-r${i + 1}`,
+      deviceType: 'RES',
+      reference: `R${i + 1}`,
+      value: '10k',
+      x: -2600 + i * 300,
+      y: -1300,
+      rotation: 90 as const,
+      mirrorX: false,
+      mirrorY: false,
+    })),
+
+    // 9x Input Switches S1..S9 (default S3 closed -> BCD 3 = 0011)
+    ...Array.from({ length: 9 }, (_, i) => ({
+      id: `e47-sw${i + 1}`,
+      deviceType: 'SWITCH',
+      reference: `SW${i + 1}`,
+      value: `IN ${i + 1}`,
+      x: -3400,
+      y: -500 + i * 200,
+      rotation: 0 as const,
+      mirrorX: false,
+      mirrorY: false,
+      state: { closed: i === 2 },
+    })),
+
+    // 74147 Priority Encoder IC
+    { id: 'e47-u1', deviceType: '74147', reference: 'U1', value: '74147', x: 1200, y: 300, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // 4x NOT Gates converting active-low Q0..Q3 to positive BCD bits
+    { id: 'e47-n0', deviceType: 'NOT', reference: 'U2', value: 'NOT', x: 2800, y: -300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'e47-n1', deviceType: 'NOT', reference: 'U3', value: 'NOT', x: 2800, y: 100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'e47-n2', deviceType: 'NOT', reference: 'U4', value: 'NOT', x: 2800, y: 500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'e47-n3', deviceType: 'NOT', reference: 'U5', value: 'NOT', x: 2800, y: 900, rotation: 0, mirrorX: false, mirrorY: false },
+
+    { id: 'e47-p0', deviceType: 'LOGICPROBE', reference: 'BCD0', value: 'B0', x: 3700, y: -300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'e47-p1', deviceType: 'LOGICPROBE', reference: 'BCD1', value: 'B1', x: 3700, y: 100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'e47-p2', deviceType: 'LOGICPROBE', reference: 'BCD2', value: 'B2', x: 3700, y: 500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'e47-p3', deviceType: 'LOGICPROBE', reference: 'BCD3', value: 'B3', x: 3700, y: 900, rotation: 0, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    // VCC to top resistor rail
+    { id: 'e47-wvcc', points: [{ x: -1400, y: -1900 }, { x: -1400, y: -1600 }] },
+    { id: 'e47-wrail', points: [{ x: -2600, y: -1600 }, { x: -200, y: -1600 }] },
+    // GND bus for all 9 switches
+    { id: 'e47-wgnd', points: [{ x: -3700, y: -500 }, { x: -3700, y: 1400 }] },
+    // Horizontal switch lines to 74147 inputs I1..I9 & vertical resistor drops
+    ...Array.from({ length: 9 }, (_, i) => ({
+      id: `e47-wh${i + 1}`,
+      points: [{ x: -3100, y: -500 + i * 200 }, { x: 600, y: -500 + i * 200 }],
+    })),
+    ...Array.from({ length: 9 }, (_, i) => ({
+      id: `e47-wr${i + 1}`,
+      points: [
+        { x: -2600 + (8 - i) * 300, y: -1000 },
+        { x: -2600 + (8 - i) * 300, y: -500 + i * 200 },
+      ],
+    })),
+    // 74147 Q0..Q3 (1800, 0/200/400/600) -> NOT gates (2400, -300/100/500/900)
+    { id: 'e47-wq0', points: [{ x: 1800, y: 0 }, { x: 2000, y: 0 }, { x: 2000, y: -300 }, { x: 2400, y: -300 }] },
+    { id: 'e47-wq1', points: [{ x: 1800, y: 200 }, { x: 2200, y: 200 }, { x: 2200, y: 100 }, { x: 2400, y: 100 }] },
+    { id: 'e47-wq2', points: [{ x: 1800, y: 400 }, { x: 2200, y: 400 }, { x: 2200, y: 500 }, { x: 2400, y: 500 }] },
+    { id: 'e47-wq3', points: [{ x: 1800, y: 600 }, { x: 2000, y: 600 }, { x: 2000, y: 900 }, { x: 2400, y: 900 }] },
+    // NOT outputs -> Probes
+    { id: 'e47-wp0', points: [{ x: 3200, y: -300 }, { x: 3400, y: -300 }] },
+    { id: 'e47-wp1', points: [{ x: 3200, y: 100 }, { x: 3400, y: 100 }] },
+    { id: 'e47-wp2', points: [{ x: 3200, y: 500 }, { x: 3400, y: 500 }] },
+    { id: 'e47-wp3', points: [{ x: 3200, y: 900 }, { x: 3400, y: 900 }] },
+  ],
+  junctions: [
+    ...Array.from({ length: 7 }, (_, i) => ({ id: `e47-jtop${i}`, x: -2300 + i * 300, y: -1600 })),
+    ...Array.from({ length: 8 }, (_, i) => ({ id: `e47-jg${i}`, x: -3700, y: -300 + i * 200 })),
+    ...Array.from({ length: 9 }, (_, i) => ({ id: `e47-jd${i}`, x: -2600 + (8 - i) * 300, y: -500 + i * 200 })),
+  ],
+  wireLabels: [],
+  annotations: [
+    { id: 'e47-t1', x: -3700, y: -2500, text: 'آزمایش ۲ (شکل ۲-۳۹): انکدر با تقدم ورودی 74147', fontSize: 15, color: '#000080' },
+    { id: 'e47-t2', x: -3700, y: -2300, text: '74147 PRIORITY ENCODER (Active-Low Inputs 1..9 -> Inverted to Positive BCD Q3..Q0)', fontSize: 11, color: '#374151' },
+  ],
+};
+
+export const DECODER_74138_74155_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Decoders Lab: 74138 & 74155 3x8 Decoders',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    // Left Half: 74138 3x8 Decoder + Full Adder
+    { id: 'd38-a', deviceType: 'LOGICSTATE', reference: 'A', value: 'A', x: -4300, y: -1100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'd38-b', deviceType: 'LOGICSTATE', reference: 'B', value: 'B', x: -4300, y: -800, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'd38-c', deviceType: 'LOGICSTATE', reference: 'CIN', value: 'C', x: -4300, y: -500, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'd38-vcc', deviceType: 'POWER', reference: 'VCC1', value: '+5V', x: -3600, y: -300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd38-gnd', deviceType: 'GROUND', reference: 'GND1', value: 'GND', x: -3600, y: 300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd38-u1', deviceType: '74138', reference: 'U1', value: '74138', x: -2700, y: -600, rotation: 0, mirrorX: false, mirrorY: false },
+    ...Array.from({ length: 8 }, (_, idx) => ({
+      id: `d38-py${idx}`,
+      deviceType: 'LOGICPROBE',
+      reference: `Y${idx}`,
+      value: `~Y${idx}`,
+      x: -1400,
+      y: -1300 + idx * 200,
+      rotation: 0 as const,
+      mirrorX: false,
+      mirrorY: false,
+      hideReference: true,
+    })),
+    // Full Adder from 74138 active-low minterms: SUM = ~(Y1*Y2*Y4*Y7), COUT = ~(Y3*Y5*Y6*Y7)
+    { id: 'd38-sa1', deviceType: 'AND', reference: 'U3', value: 'AND', x: -2800, y: 1200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd38-sa2', deviceType: 'AND', reference: 'U4', value: 'AND', x: -2800, y: 1800, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd38-sn', deviceType: 'NAND', reference: 'U5', value: 'SUM', x: -1600, y: 1500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd38-psum', deviceType: 'LOGICPROBE_BIG', reference: 'SUM', value: 'SUM', x: -700, y: 1500, rotation: 0, mirrorX: false, mirrorY: false },
+
+    { id: 'd38-ca1', deviceType: 'AND', reference: 'U6', value: 'AND', x: -2800, y: 2400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd38-ca2', deviceType: 'AND', reference: 'U7', value: 'AND', x: -2800, y: 3000, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd38-cn', deviceType: 'NAND', reference: 'U8', value: 'COUT', x: -1600, y: 2700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd38-pcout', deviceType: 'LOGICPROBE_BIG', reference: 'COUT', value: 'COUT', x: -700, y: 2700, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // Right Half: 74155 Dual 2x4 configured as 3x8 Decoder (Fig 1-3)
+    { id: 'd55-e', deviceType: 'LOGICSTATE', reference: 'E_N', value: '~E', x: 800, y: -1500, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'd55-c', deviceType: 'LOGICSTATE', reference: 'C2', value: 'C', x: 800, y: -1200, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'd55-b', deviceType: 'LOGICSTATE', reference: 'B2', value: 'B', x: 800, y: -700, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'd55-a', deviceType: 'LOGICSTATE', reference: 'A2', value: 'A', x: 800, y: -500, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'd55-u2', deviceType: '74155', reference: 'U2', value: '74155', x: 2400, y: -600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd55-p4', deviceType: 'LOGICPROBE', reference: 'M4', value: '~4', x: 3700, y: -1300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd55-p5', deviceType: 'LOGICPROBE', reference: 'M5', value: '~5', x: 3700, y: -1100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd55-p6', deviceType: 'LOGICPROBE', reference: 'M6', value: '~6', x: 3700, y: -900, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd55-p7', deviceType: 'LOGICPROBE', reference: 'M7', value: '~7', x: 3700, y: -700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd55-p0', deviceType: 'LOGICPROBE', reference: 'M0', value: '~0', x: 3700, y: -500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd55-p1', deviceType: 'LOGICPROBE', reference: 'M1', value: '~1', x: 3700, y: -300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd55-p2', deviceType: 'LOGICPROBE', reference: 'M2', value: '~2', x: 3700, y: -100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd55-p3', deviceType: 'LOGICPROBE', reference: 'M3', value: '~3', x: 3700, y: 100, rotation: 0, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    // 74138 inputs
+    { id: 'd38-w1', points: [{ x: -4000, y: -1100 }, { x: -3300, y: -1100 }] },
+    { id: 'd38-w2', points: [{ x: -4000, y: -800 }, { x: -3600, y: -800 }, { x: -3600, y: -900 }, { x: -3300, y: -900 }] },
+    { id: 'd38-w3', points: [{ x: -4000, y: -500 }, { x: -3500, y: -500 }, { x: -3500, y: -700 }, { x: -3300, y: -700 }] },
+    { id: 'd38-w4', points: [{ x: -3600, y: -100 }, { x: -3400, y: -100 }, { x: -3400, y: -500 }, { x: -3300, y: -500 }] },
+    { id: 'd38-w5', points: [{ x: -3600, y: 100 }, { x: -3300, y: 100 }, { x: -3300, y: -300 }] },
+    { id: 'd38-w6', points: [{ x: -3300, y: -100 }, { x: -3300, y: -100 }] },
+    { id: 'd38-w6b', points: [{ x: -3400, y: 100 }, { x: -3400, y: -100 }, { x: -3300, y: -100 }] },
+    ...Array.from({ length: 8 }, (_, idx) => ({
+      id: `d38-wy${idx}`,
+      points: [{ x: -2100, y: -1300 + idx * 200 }, { x: -1700, y: -1300 + idx * 200 }],
+    })),
+    // Full adder gate outputs
+    { id: 'd38-ws1', points: [{ x: -2400, y: 1200 }, { x: -2200, y: 1200 }, { x: -2200, y: 1400 }, { x: -2000, y: 1400 }] },
+    { id: 'd38-ws2', points: [{ x: -2400, y: 1800 }, { x: -2200, y: 1800 }, { x: -2200, y: 1600 }, { x: -2000, y: 1600 }] },
+    { id: 'd38-ws3', points: [{ x: -1200, y: 1500 }, { x: -1000, y: 1500 }] },
+    { id: 'd38-wc1', points: [{ x: -2400, y: 2400 }, { x: -2200, y: 2400 }, { x: -2200, y: 2600 }, { x: -2000, y: 2600 }] },
+    { id: 'd38-wc2', points: [{ x: -2400, y: 3000 }, { x: -2200, y: 3000 }, { x: -2200, y: 2800 }, { x: -2000, y: 2800 }] },
+    { id: 'd38-wc3', points: [{ x: -1200, y: 2700 }, { x: -1000, y: 2700 }] },
+
+    // 74155 3x8 wiring
+    { id: 'd55-wc', points: [{ x: 1100, y: -1200 }, { x: 1800, y: -1200 }] },
+    { id: 'd55-wc2', points: [{ x: 1400, y: -1200 }, { x: 1400, y: 0 }, { x: 1800, y: 0 }] },
+    { id: 'd55-we', points: [{ x: 1100, y: -1500 }, { x: 1600, y: -1500 }, { x: 1600, y: -1000 }, { x: 1800, y: -1000 }] },
+    { id: 'd55-we2', points: [{ x: 1600, y: -1000 }, { x: 1600, y: -200 }, { x: 1800, y: -200 }] },
+    { id: 'd55-wb', points: [{ x: 1100, y: -700 }, { x: 1800, y: -700 }] },
+    { id: 'd55-wa', points: [{ x: 1100, y: -500 }, { x: 1800, y: -500 }] },
+    ...Array.from({ length: 8 }, (_, idx) => ({
+      id: `d55-wo${idx}`,
+      points: [{ x: 3000, y: -1300 + idx * 200 }, { x: 3400, y: -1300 + idx * 200 }],
+    })),
+  ],
+  junctions: [
+    { id: 'd38-jg1', x: -3400, y: 100 },
+    { id: 'd55-jc1', x: 1400, y: -1200 },
+    { id: 'd55-je1', x: 1600, y: -1000 },
+  ],
+  wireLabels: [
+    { id: 'd38-ly1a', x: -1900, y: -1100, text: 'M1' },
+    { id: 'd38-ly2a', x: -1900, y: -900, text: 'M2' },
+    { id: 'd38-ly3a', x: -1900, y: -700, text: 'M3' },
+    { id: 'd38-ly4a', x: -1900, y: -500, text: 'M4' },
+    { id: 'd38-ly5a', x: -1900, y: -300, text: 'M5' },
+    { id: 'd38-ly6a', x: -1900, y: -100, text: 'M6' },
+    { id: 'd38-ly7a', x: -1900, y: 100, text: 'M7' },
+    { id: 'd38-ly1b', x: -3200, y: 1100, text: 'M1' },
+    { id: 'd38-ly2b', x: -3200, y: 1300, text: 'M2' },
+    { id: 'd38-ly4b', x: -3200, y: 1700, text: 'M4' },
+    { id: 'd38-ly7b', x: -3200, y: 1900, text: 'M7' },
+    { id: 'd38-ly3b', x: -3200, y: 2300, text: 'M3' },
+    { id: 'd38-ly5b', x: -3200, y: 2500, text: 'M5' },
+    { id: 'd38-ly6b', x: -3200, y: 2900, text: 'M6' },
+    { id: 'd38-ly7c', x: -3200, y: 3100, text: 'M7' },
+  ],
+  annotations: [
+    { id: 'd38-t1', x: -4300, y: -2000, text: 'آزمایش دیکدر و دی‌مالتی‌پلکسر (74138 + Full Adder & 74155 3x8 Decoder)', fontSize: 15, color: '#000080' },
+  ],
+};
+
+export const MUX_74153_FULL_ADDER_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Multiplexer Lab: 74153 Dual 4x1 MUX Full Adder',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    { id: 'm53-a', deviceType: 'LOGICSTATE', reference: 'A', value: 'A', x: -3300, y: -200, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'm53-b', deviceType: 'LOGICSTATE', reference: 'B', value: 'B', x: -3300, y: 200, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'm53-cin', deviceType: 'LOGICSTATE', reference: 'CIN', value: 'CIN', x: -3300, y: -900, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'm53-not', deviceType: 'NOT', reference: 'U2', value: 'NOT', x: -2100, y: -600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm53-vcc', deviceType: 'POWER', reference: 'VCC', value: '+5V', x: -1600, y: 1300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm53-gnd', deviceType: 'GROUND', reference: 'GND', value: 'GND', x: -1600, y: 800, rotation: 0, mirrorX: false, mirrorY: false },
+
+    { id: 'm53-u1', deviceType: '74153', reference: 'U1', value: '74153', x: -200, y: 0, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm53-psum', deviceType: 'LOGICPROBE_BIG', reference: 'SUM', value: 'SUM', x: 1300, y: -600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm53-pcout', deviceType: 'LOGICPROBE_BIG', reference: 'COUT', value: 'COUT', x: 1300, y: 600, rotation: 0, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    // Select A & B
+    { id: 'm53-wa', points: [{ x: -3000, y: -200 }, { x: -1900, y: -200 }, { x: -1900, y: -100 }, { x: -800, y: -100 }] },
+    { id: 'm53-wb', points: [{ x: -3000, y: 200 }, { x: -1900, y: 200 }, { x: -1900, y: 100 }, { x: -800, y: 100 }] },
+    // CIN & ~CIN
+    { id: 'm53-wc1', points: [{ x: -3000, y: -900 }, { x: -800, y: -900 }] },
+    { id: 'm53-wc2', points: [{ x: -2700, y: -900 }, { x: -2700, y: -600 }, { x: -2500, y: -600 }] },
+    { id: 'm53-wc3', points: [{ x: -1700, y: -600 }, { x: -1300, y: -600 }, { x: -1300, y: -700 }, { x: -800, y: -700 }] },
+    { id: 'm53-wc4', points: [{ x: -1300, y: -600 }, { x: -1300, y: -500 }, { x: -800, y: -500 }] },
+    { id: 'm53-wc5', points: [{ x: -1100, y: -900 }, { x: -1100, y: -300 }, { x: -800, y: -300 }] },
+    // Carry inputs: 2C1=CIN, 2C2=CIN, 2C0=GND, 2C3=VCC, 1G=GND, 2G=GND
+    { id: 'm53-wc6', points: [{ x: -1100, y: -300 }, { x: -1100, y: 700 }, { x: -800, y: 700 }] },
+    { id: 'm53-wc7', points: [{ x: -1100, y: 700 }, { x: -1100, y: 900 }, { x: -800, y: 900 }] },
+    { id: 'm53-wg1', points: [{ x: -1600, y: 600 }, { x: -1600, y: 500 }, { x: -800, y: 500 }] },
+    { id: 'm53-wg2', points: [{ x: -1500, y: 500 }, { x: -1500, y: 300 }, { x: -800, y: 300 }] },
+    { id: 'm53-wg3', points: [{ x: -1500, y: 300 }, { x: -1500, y: -1100 }, { x: -800, y: -1100 }] },
+    { id: 'm53-wv', points: [{ x: -1600, y: 1500 }, { x: -1600, y: 1600 }, { x: -1000, y: 1600 }, { x: -1000, y: 1100 }, { x: -800, y: 1100 }] },
+    // Outputs
+    { id: 'm53-wo1', points: [{ x: 400, y: -600 }, { x: 1000, y: -600 }] },
+    { id: 'm53-wo2', points: [{ x: 400, y: 600 }, { x: 1000, y: 600 }] },
+  ],
+  junctions: [
+    { id: 'm53-j1', x: -2700, y: -900 },
+    { id: 'm53-j2', x: -1300, y: -600 },
+    { id: 'm53-j3', x: -1100, y: -900 },
+    { id: 'm53-j4', x: -1100, y: -300 },
+    { id: 'm53-j5', x: -1100, y: 700 },
+    { id: 'm53-j6', x: -1500, y: 500 },
+    { id: 'm53-j7', x: -1500, y: 300 },
+  ],
+  wireLabels: [],
+  annotations: [
+    { id: 'm53-t1', x: -3300, y: -1600, text: 'پیاده‌سازی مدار Full Adder با مالتی‌پلکسر 74153 (سوال ۲-۱)', fontSize: 15, color: '#000080' },
+    { id: 'm53-t2', x: -3300, y: -1400, text: '1Y = SUM (1C0=Cin, 1C1=~Cin, 1C2=~Cin, 1C3=Cin) | 2Y = COUT (2C0=0, 2C1=Cin, 2C2=Cin, 2C3=1)', fontSize: 11, color: '#374151' },
+  ],
+};
+
+export const COMPARATOR_7485_7486_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Comparators Lab: 8-Bit 7485 Cascade & 2-Bit 7486/7432',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    // Low Nibble Inputs (A3..A0, B3..B0) & Cascade Initial
+    { id: 'c85-a0', deviceType: 'LOGICSTATE', reference: 'A0', value: 'A0', x: -3900, y: -2000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'c85-a1', deviceType: 'LOGICSTATE', reference: 'A1', value: 'A1', x: -3900, y: -1800, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'c85-a2', deviceType: 'LOGICSTATE', reference: 'A2', value: 'A2', x: -3900, y: -1600, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'c85-a3', deviceType: 'LOGICSTATE', reference: 'A3', value: 'A3', x: -3900, y: -1400, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'c85-b0', deviceType: 'LOGICSTATE', reference: 'B0', value: 'B0', x: -3900, y: -1200, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'c85-b1', deviceType: 'LOGICSTATE', reference: 'B1', value: 'B1', x: -3900, y: -1000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'c85-b2', deviceType: 'LOGICSTATE', reference: 'B2', value: 'B2', x: -3900, y: -800, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'c85-b3', deviceType: 'LOGICSTATE', reference: 'B3', value: 'B3', x: -3900, y: -600, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'c85-gnd', deviceType: 'GROUND', reference: 'GND1', value: 'GND', x: -3300, y: 200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c85-vcc', deviceType: 'POWER', reference: 'VCC1', value: '+5V', x: -3100, y: -400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c85-u1', deviceType: '7485', reference: 'U1', value: '7485 (LOW)', x: -2200, y: -1000, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // High Nibble Inputs (A7..A4, B7..B4) -> U2 (7485)
+    { id: 'c85-a4', deviceType: 'LOGICSTATE', reference: 'A4', value: 'A4', x: -700, y: -2000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'c85-a5', deviceType: 'LOGICSTATE', reference: 'A5', value: 'A5', x: -700, y: -1800, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'c85-a6', deviceType: 'LOGICSTATE', reference: 'A6', value: 'A6', x: -700, y: -1600, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'c85-a7', deviceType: 'LOGICSTATE', reference: 'A7', value: 'A7', x: -700, y: -1400, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'c85-b4', deviceType: 'LOGICSTATE', reference: 'B4', value: 'B4', x: -700, y: -1200, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'c85-b5', deviceType: 'LOGICSTATE', reference: 'B5', value: 'B5', x: -700, y: -1000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'c85-b6', deviceType: 'LOGICSTATE', reference: 'B6', value: 'B6', x: -700, y: -800, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'c85-b7', deviceType: 'LOGICSTATE', reference: 'B7', value: 'B7', x: -700, y: -600, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'c85-u2', deviceType: '7485', reference: 'U2', value: '7485 (HIGH)', x: 800, y: -1000, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c85-pgt', deviceType: 'LOGICPROBE_BIG', reference: 'P_GT', value: 'A>B', x: 2300, y: -1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c85-peq', deviceType: 'LOGICPROBE_BIG', reference: 'P_EQ', value: 'A=B', x: 2300, y: -1000, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c85-plt', deviceType: 'LOGICPROBE_BIG', reference: 'P_LT', value: 'A<B', x: 2300, y: -400, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // Bottom: 2-Bit Equality Comparator (7486 XOR + 7432 OR + LED)
+    { id: 'c2-a0', deviceType: 'LOGICSTATE', reference: 'X0', value: 'a0', x: -3300, y: 1200, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'c2-b0', deviceType: 'LOGICSTATE', reference: 'Y0', value: 'b0', x: -3300, y: 1400, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'c2-a1', deviceType: 'LOGICSTATE', reference: 'X1', value: 'a1', x: -3300, y: 1900, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'c2-b1', deviceType: 'LOGICSTATE', reference: 'Y1', value: 'b1', x: -3300, y: 2100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'c2-u3', deviceType: '7486', reference: 'U3', value: '7486', x: -2000, y: 1300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c2-u4', deviceType: '7486', reference: 'U4', value: '7486', x: -2000, y: 2000, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c2-u5', deviceType: '7432', reference: 'U5', value: '7432', x: -500, y: 1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c2-pf', deviceType: 'LOGICPROBE_BIG', reference: 'F', value: 'A!=B', x: 700, y: 1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c2-led', deviceType: 'LED-RED', reference: 'D1', value: 'LED-RED', x: 700, y: 2100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c2-gnd', deviceType: 'GROUND', reference: 'GND2', value: 'GND', x: 1300, y: 2300, rotation: 0, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    ...Array.from({ length: 8 }, (_, idx) => ({
+      id: `c85-wu1-${idx}`,
+      points: [{ x: -3600, y: -2000 + idx * 200 }, { x: -2800, y: -2000 + idx * 200 }],
+    })),
+    { id: 'c85-wg1', points: [{ x: -3300, y: 0 }, { x: -2800, y: 0 }] },
+    { id: 'c85-wg2', points: [{ x: -3300, y: 0 }, { x: -3300, y: -400 }, { x: -2800, y: -400 }] },
+    { id: 'c85-wv1', points: [{ x: -3100, y: -200 }, { x: -2800, y: -200 }] },
+    // U2 nibble inputs
+    ...Array.from({ length: 8 }, (_, idx) => ({
+      id: `c85-wu2-${idx}`,
+      points: [{ x: -400, y: -2000 + idx * 200 }, { x: 200, y: -2000 + idx * 200 }],
+    })),
+    // Cascade U1 outputs (-1600, -1300/-1000/-700) -> U2 cascade inputs (200, 0/-200/-400)
+    { id: 'c85-wc1', points: [{ x: -1600, y: -1300 }, { x: -1200, y: -1300 }, { x: -1200, y: 0 }, { x: 200, y: 0 }] },
+    { id: 'c85-wc2', points: [{ x: -1600, y: -1000 }, { x: -1300, y: -1000 }, { x: -1300, y: -200 }, { x: 200, y: -200 }] },
+    { id: 'c85-wc3', points: [{ x: -1600, y: -700 }, { x: -1400, y: -700 }, { x: -1400, y: -400 }, { x: 200, y: -400 }] },
+    // U2 outputs -> Probes
+    { id: 'c85-wo1', points: [{ x: 1400, y: -1300 }, { x: 1700, y: -1300 }, { x: 1700, y: -1600 }, { x: 1900, y: -1600 }] },
+    { id: 'c85-wo2', points: [{ x: 1400, y: -1000 }, { x: 1900, y: -1000 }] },
+    { id: 'c85-wo3', points: [{ x: 1400, y: -700 }, { x: 1700, y: -700 }, { x: 1700, y: -400 }, { x: 1900, y: -400 }] },
+
+    // 2-Bit Comparator (7486 + 7432)
+    { id: 'c2-w1', points: [{ x: -3000, y: 1200 }, { x: -2400, y: 1200 }] },
+    { id: 'c2-w2', points: [{ x: -3000, y: 1400 }, { x: -2400, y: 1400 }] },
+    { id: 'c2-w3', points: [{ x: -3000, y: 1900 }, { x: -2400, y: 1900 }] },
+    { id: 'c2-w4', points: [{ x: -3000, y: 2100 }, { x: -2400, y: 2100 }] },
+    { id: 'c2-w5', points: [{ x: -1600, y: 1300 }, { x: -1200, y: 1300 }, { x: -1200, y: 1500 }, { x: -900, y: 1500 }] },
+    { id: 'c2-w6', points: [{ x: -1600, y: 2000 }, { x: -1200, y: 2000 }, { x: -1200, y: 1700 }, { x: -900, y: 1700 }] },
+    { id: 'c2-w7', points: [{ x: -100, y: 1600 }, { x: 400, y: 1600 }] },
+    { id: 'c2-w8', points: [{ x: 100, y: 1600 }, { x: 100, y: 2100 }, { x: 400, y: 2100 }] },
+    { id: 'c2-w9', points: [{ x: 1000, y: 2100 }, { x: 1300, y: 2100 }] },
+  ],
+  junctions: [
+    { id: 'c85-jg1', x: -3300, y: 0 },
+    { id: 'c2-jf', x: 100, y: 1600 },
+  ],
+  wireLabels: [],
+  annotations: [
+    { id: 'c85-t1', x: -3900, y: -2550, text: 'آزمایش مقایسه کننده‌ها: مقایسه کننده ۸ بیتی (2x 7485) و مقایسه کننده ۲ بیتی (7486 + 7432)', fontSize: 15, color: '#000080' },
+    { id: 'c85-t2', x: -3300, y: 800, text: '2-BIT EQUALITY COMPARATOR (7486 XOR + 7432 OR): F=0 when A=B, F=1 when A!=B', fontSize: 11, color: '#374151' },
+  ],
+};
+
+export const RTL_NPN_TTL_CMOS_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'RTL NPN Gates & 7400 TTL vs 4011 CMOS Lab',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    // 1. RTL NOT Gate (2N2222)
+    { id: 'rnp-in1', deviceType: 'LOGICSTATE', reference: 'A_NOT', value: 'A', x: -4200, y: -1100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'rnp-rb1', deviceType: 'RES', reference: 'R1', value: '10k', x: -3400, y: -1100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rnp-q1', deviceType: '2N2222', reference: 'Q1', value: '2N2222', x: -2700, y: -1100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rnp-rc1', deviceType: 'RES', reference: 'R2', value: '4.7k', x: -2700, y: -1800, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: 'rnp-vcc1', deviceType: 'POWER', reference: 'VCC1', value: '+5V', x: -2700, y: -2400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rnp-gnd1', deviceType: 'GROUND', reference: 'GND1', value: 'GND', x: -2700, y: -400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rnp-p1', deviceType: 'LOGICPROBE', reference: 'X_NOT', value: 'X', x: -1700, y: -1400, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // 2. RTL 2-Input NOR Gate (2x 2N2222)
+    { id: 'rnp-ina', deviceType: 'LOGICSTATE', reference: 'A_NOR', value: 'A', x: -4200, y: 1200, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'rnp-rb2', deviceType: 'RES', reference: 'R3', value: '10k', x: -3400, y: 1200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rnp-q2', deviceType: '2N2222', reference: 'Q2', value: '2N2222', x: -2700, y: 1200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rnp-inb', deviceType: 'LOGICSTATE', reference: 'B_NOR', value: 'B', x: -4200, y: 2000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'rnp-rb3', deviceType: 'RES', reference: 'R4', value: '10k', x: -3400, y: 2000, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rnp-q3', deviceType: '2N2222', reference: 'Q3', value: '2N2222', x: -2700, y: 2000, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rnp-rc2', deviceType: 'RES', reference: 'R5', value: '4.7k', x: -2700, y: 400, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: 'rnp-vcc2', deviceType: 'POWER', reference: 'VCC2', value: '+5V', x: -2700, y: -100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rnp-gnd2', deviceType: 'GROUND', reference: 'GND2', value: 'GND', x: -2700, y: 2700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rnp-p2', deviceType: 'LOGICPROBE', reference: 'X_NOR', value: 'NOR', x: -1700, y: 800, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // 3. 7404 LED Load + Voltmeter (VOH loaded)
+    { id: 't4-in', deviceType: 'LOGICSTATE', reference: 'IN_04', value: 'A', x: -400, y: -1500, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 't4-u1', deviceType: '7404', reference: 'U1', value: '7404', x: 700, y: -1500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 't4-r', deviceType: 'RES', reference: 'R_LED', value: '330', x: 1800, y: -1500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 't4-led', deviceType: 'LED-RED', reference: 'D1', value: 'LED-RED', x: 2600, y: -1500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 't4-gnd', deviceType: 'GROUND', reference: 'GND3', value: 'GND', x: 2900, y: -1100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 't4-vm', deviceType: 'DC_VOLTMETER', reference: 'VM1', value: '7404 VOH', x: 2200, y: -2100, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // 4. 7400 (TTL) vs 4011 (CMOS) 3-Stage Chain with Ammeter & Voltmeter
+    { id: 'cmp-sw1', deviceType: 'LOGICSTATE', reference: 'SW_TTL', value: 'SW', x: -400, y: 0, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'cmp-vcc1', deviceType: 'POWER', reference: 'V_T', value: '+5V', x: 300, y: -500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'cmp-t1', deviceType: '7400', reference: 'G1_TTL', value: '7400', x: 700, y: -100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'cmp-t2', deviceType: '7400', reference: 'G2_TTL', value: '7400', x: 1900, y: -200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'cmp-am1', deviceType: 'DC_AMMETER', reference: 'AM1', value: 'TTL I', x: 3100, y: -200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'cmp-t3', deviceType: '7400', reference: 'G3_TTL', value: '7400', x: 4300, y: -300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'cmp-vm1', deviceType: 'DC_VOLTMETER', reference: 'VM2', value: 'TTL Vo', x: 3400, y: 500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'cmp-gnd1', deviceType: 'GROUND', reference: 'GND4', value: 'GND', x: 2700, y: 800, rotation: 0, mirrorX: false, mirrorY: false },
+
+    { id: 'cmp-sw2', deviceType: 'LOGICSTATE', reference: 'SW_CMOS', value: 'SW', x: -400, y: 1800, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'cmp-vcc2', deviceType: 'POWER', reference: 'V_C', value: '+5V', x: 300, y: 1300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'cmp-c1', deviceType: '4011', reference: 'G1_CMOS', value: '4011', x: 700, y: 1700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'cmp-c2', deviceType: '4011', reference: 'G2_CMOS', value: '4011', x: 1900, y: 1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'cmp-am2', deviceType: 'DC_AMMETER', reference: 'AM2', value: 'CMOS I', x: 3100, y: 1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'cmp-c3', deviceType: '4011', reference: 'G3_CMOS', value: '4011', x: 4300, y: 1500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'cmp-vm2', deviceType: 'DC_VOLTMETER', reference: 'VM3', value: 'CMOS Vo', x: 3400, y: 2300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'cmp-gnd2', deviceType: 'GROUND', reference: 'GND5', value: 'GND', x: 2700, y: 2600, rotation: 0, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    // RTL NOT
+    { id: 'rnp-w1', points: [{ x: -3900, y: -1100 }, { x: -3700, y: -1100 }] },
+    { id: 'rnp-w2', points: [{ x: -3100, y: -1100 }, { x: -3000, y: -1100 }] },
+    { id: 'rnp-w3', points: [{ x: -2700, y: -2200 }, { x: -2700, y: -2100 }] },
+    { id: 'rnp-w4', points: [{ x: -2700, y: -1500 }, { x: -2700, y: -1400 }] },
+    { id: 'rnp-w5', points: [{ x: -2700, y: -1400 }, { x: -2000, y: -1400 }] },
+    { id: 'rnp-w6', points: [{ x: -2700, y: -800 }, { x: -2700, y: -600 }] },
+    // RTL NOR
+    { id: 'rnp-w7', points: [{ x: -3900, y: 1200 }, { x: -3700, y: 1200 }] },
+    { id: 'rnp-w8', points: [{ x: -3100, y: 1200 }, { x: -3000, y: 1200 }] },
+    { id: 'rnp-w9', points: [{ x: -3900, y: 2000 }, { x: -3700, y: 2000 }] },
+    { id: 'rnp-w10', points: [{ x: -3100, y: 2000 }, { x: -3000, y: 2000 }] },
+    { id: 'rnp-w11', points: [{ x: -2700, y: 100 }, { x: -2700, y: 100 }] },
+    { id: 'rnp-w12', points: [{ x: -2700, y: 700 }, { x: -2700, y: 900 }] },
+    { id: 'rnp-w13', points: [{ x: -2700, y: 800 }, { x: -2000, y: 800 }] },
+    { id: 'rnp-w14', points: [{ x: -2700, y: 800 }, { x: -2200, y: 800 }, { x: -2200, y: 1700 }, { x: -2700, y: 1700 }] },
+    { id: 'rnp-w15', points: [{ x: -2700, y: 1500 }, { x: -2700, y: 1600 }, { x: -2500, y: 1600 }, { x: -2500, y: 2400 }, { x: -2700, y: 2400 }] },
+    { id: 'rnp-w16', points: [{ x: -2700, y: 2300 }, { x: -2700, y: 2500 }] },
+    // 7404 LED + Voltmeter
+    { id: 't4-w1', points: [{ x: -100, y: -1500 }, { x: 300, y: -1500 }] },
+    { id: 't4-w2', points: [{ x: 1100, y: -1500 }, { x: 1500, y: -1500 }] },
+    { id: 't4-w3', points: [{ x: 2100, y: -1500 }, { x: 2300, y: -1500 }] },
+    { id: 't4-w4', points: [{ x: 2900, y: -1500 }, { x: 2900, y: -1300 }] },
+    { id: 't4-w5', points: [{ x: 1300, y: -1500 }, { x: 1300, y: -2200 }, { x: 1800, y: -2200 }] },
+    { id: 't4-w6', points: [{ x: 1800, y: -2000 }, { x: 1700, y: -2000 }, { x: 1700, y: -1300 }, { x: 2900, y: -1300 }] },
+    // TTL 7400 Chain
+    { id: 'cmp-wt1', points: [{ x: -100, y: 0 }, { x: 300, y: 0 }] },
+    { id: 'cmp-wt2', points: [{ x: 300, y: -300 }, { x: 300, y: -200 }] },
+    { id: 'cmp-wt3', points: [{ x: 1100, y: -100 }, { x: 1500, y: -100 }] },
+    { id: 'cmp-wt4', points: [{ x: 300, y: -300 }, { x: 1500, y: -300 }] },
+    { id: 'cmp-wt5', points: [{ x: 2300, y: -200 }, { x: 2700, y: -200 }] },
+    { id: 'cmp-wt6', points: [{ x: 3500, y: -200 }, { x: 3900, y: -200 }] },
+    { id: 'cmp-wt7', points: [{ x: 1500, y: -300 }, { x: 1500, y: -400 }, { x: 3900, y: -400 }] },
+    { id: 'cmp-wt8', points: [{ x: 2500, y: -200 }, { x: 2500, y: 400 }, { x: 3000, y: 400 }] },
+    { id: 'cmp-wt9', points: [{ x: 2700, y: 600 }, { x: 3000, y: 600 }] },
+    // CMOS 4011 Chain
+    { id: 'cmp-wc1', points: [{ x: -100, y: 1800 }, { x: 300, y: 1800 }] },
+    { id: 'cmp-wc2', points: [{ x: 300, y: 1500 }, { x: 300, y: 1600 }] },
+    { id: 'cmp-wc3', points: [{ x: 1100, y: 1700 }, { x: 1500, y: 1700 }] },
+    { id: 'cmp-wc4', points: [{ x: 300, y: 1500 }, { x: 1500, y: 1500 }] },
+    { id: 'cmp-wc5', points: [{ x: 2300, y: 1600 }, { x: 2700, y: 1600 }] },
+    { id: 'cmp-wc6', points: [{ x: 3500, y: 1600 }, { x: 3900, y: 1600 }] },
+    { id: 'cmp-wc7', points: [{ x: 1500, y: 1500 }, { x: 1500, y: 1400 }, { x: 3900, y: 1400 }] },
+    { id: 'cmp-wc8', points: [{ x: 2500, y: 1600 }, { x: 2500, y: 2200 }, { x: 3000, y: 2200 }] },
+    { id: 'cmp-wc9', points: [{ x: 2700, y: 2400 }, { x: 3000, y: 2400 }] },
+  ],
+  junctions: [
+    { id: 'rnp-j1', x: -2700, y: -1400 },
+    { id: 'rnp-j2', x: -2700, y: 800 },
+    { id: 'rnp-j3', x: -2700, y: 2400 },
+    { id: 't4-j1', x: 1300, y: -1500 },
+    { id: 't4-j2', x: 2900, y: -1300 },
+    { id: 'cmp-jt1', x: 300, y: -300 },
+    { id: 'cmp-jt2', x: 1500, y: -300 },
+    { id: 'cmp-jt3', x: 2500, y: -200 },
+    { id: 'cmp-jc1', x: 300, y: 1500 },
+    { id: 'cmp-jc2', x: 1500, y: 1500 },
+    { id: 'cmp-jc3', x: 2500, y: 1600 },
+  ],
+  wireLabels: [],
+  annotations: [
+    { id: 'rnp-t1', x: -4200, y: -2700, text: 'آزمایش گیت‌های ترانزیستوری (RTL NOT/NOR) و مقایسه پارامترهای TTL (7400/7404) با CMOS (4011)', fontSize: 14, color: '#000080' },
+  ],
+};
+
 export const BLANK_PROJECT: SchematicProject = {
   version: '8.13',
   title: 'New Schematic',
@@ -1309,6 +1856,42 @@ export const BLANK_PROJECT: SchematicProject = {
 };
 
 export const SAMPLE_CIRCUITS: SampleCircuitEntry[] = [
+  {
+    id: 'encoder-74147-lab2',
+    name: 'آزمایش ۲ (شکل ۲-۳۹): انکدر با تقدم ورودی 74147',
+    subtitle: '74147 10-to-4 Priority Encoder with 9× 10k Pull-ups, Switches & 4× NOT Inverters',
+    project: ENCODER_74147_LAB2_SAMPLE,
+  },
+  {
+    id: 'full-adder-switches-lab1',
+    name: 'آزمایش ۱ (شکل ۲-۲۹): تمام جمع کننده با گیت OR_3',
+    subtitle: 'Full Adder with 3× 10k Pull-Up Resistors, Switches, XOR, AND & OR_3',
+    project: FULL_ADDER_SWITCHES_SAMPLE,
+  },
+  {
+    id: 'decoder-74138-74155',
+    name: 'آزمایش دیکدر و دی‌مالتی‌پلکسر (74138 & 74155)',
+    subtitle: '74138 3×8 Decoder Full Adder + 74155 Dual 2×4 wired as 3×8 Decoder',
+    project: DECODER_74138_74155_SAMPLE,
+  },
+  {
+    id: 'mux-74153-full-adder',
+    name: 'آزمایش مالتی‌پلکسر 74153 (Full Adder)',
+    subtitle: '74153 Dual 4×1 Multiplexer implementing 1-Bit Full Adder SUM & COUT',
+    project: MUX_74153_FULL_ADDER_SAMPLE,
+  },
+  {
+    id: 'comparator-7485-7486',
+    name: 'آزمایش مقایسه‌کننده ۸ بیتی 7485 و ۲ بیتی 7486/7432',
+    subtitle: 'Cascaded 8-Bit Magnitude Comparator (2× 7485) + 2-Bit Equality Comparator (7486 + 7432)',
+    project: COMPARATOR_7485_7486_SAMPLE,
+  },
+  {
+    id: 'rtl-npn-ttl-cmos',
+    name: 'گیت‌های ترانزیستوری RTL (2N2222) و مقایسه 7400 با 4011',
+    subtitle: 'NPN RTL NOT & NOR gates + 7404 LED VOH + 7400 (TTL) vs 4011 (CMOS) Meters',
+    project: RTL_NPN_TTL_CMOS_SAMPLE,
+  },
   {
     id: 'counter-7408-photo',
     name: 'Mod-10 Synchronous Counter (7408 + JKFF + 74LS47)',

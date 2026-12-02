@@ -3,11 +3,17 @@ import assert from 'node:assert/strict';
 import { pinKey, stepSimulation } from './logicSim';
 import {
   BINARY_COUNTER_LAB4_SAMPLE,
+  COMPARATOR_7485_7486_SAMPLE,
   COUNTER_7408_PHOTO_SAMPLE,
   COUNTER_7SEG_SAMPLE,
+  DECODER_74138_74155_SAMPLE,
+  ENCODER_74147_LAB2_SAMPLE,
   FULL_ADDER_SAMPLE,
+  FULL_ADDER_SWITCHES_SAMPLE,
   LOGIC_GATES_74LS_SAMPLE,
   LOGIC_GATES_BENCH,
+  MUX_74153_FULL_ADDER_SAMPLE,
+  RTL_NPN_TTL_CMOS_SAMPLE,
   SEVEN_GATES_LAB_SAMPLE,
 } from '../data/sampleCircuits';
 import { PlacedComponent } from '../types/proteus';
@@ -265,5 +271,168 @@ test('Photo 2 7-Gate Verification Lab computes 74LS08/32/86/00/02/04 and 4077 XN
   assert.equal(snap.pinLevels[pinKey('sg-u4-p', 'IN')], 0); // NAND(1,1)=0
   assert.equal(snap.pinLevels[pinKey('sg-u5-p', 'IN')], 0); // NOR(1,1)=0
   assert.equal(snap.pinLevels[pinKey('sg-u8-p', 'IN')], 1); // XNOR(1,1)=1
+});
+
+test('Lab 1 (Fig 2-29) Full Adder with OR_3 & 10k pull-up switches computes SUM and COUT', () => {
+  const lab1 = cloneProject(FULL_ADDER_SWITCHES_SAMPLE);
+  // Default: SW1 open (1), SW2 closed (0), SW3 open (1) -> (1, 0, 1) -> SUM=0, COUT=1
+  let snap = stepSimulation(lab1.components, lab1.wires, lab1.junctions, lab1.wireLabels, null, 50);
+  assert.equal(snap.pinLevels[pinKey('fa2-psum', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('fa2-pcout', 'IN')], 1);
+
+  // All switches open -> (1, 1, 1) -> SUM=1, COUT=1
+  lab1.components.find((c) => c.id === 'fa2-swb')!.state = { closed: false };
+  snap = stepSimulation(lab1.components, lab1.wires, lab1.junctions, lab1.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('fa2-psum', 'IN')], 1);
+  assert.equal(snap.pinLevels[pinKey('fa2-pcout', 'IN')], 1);
+
+  // All switches closed -> (0, 0, 0) -> SUM=0, COUT=0
+  lab1.components.find((c) => c.id === 'fa2-swa')!.state = { closed: true };
+  lab1.components.find((c) => c.id === 'fa2-swb')!.state = { closed: true };
+  lab1.components.find((c) => c.id === 'fa2-swc')!.state = { closed: true };
+  snap = stepSimulation(lab1.components, lab1.wires, lab1.junctions, lab1.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('fa2-psum', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('fa2-pcout', 'IN')], 0);
+});
+
+test('Lab 2 (Fig 2-39) 74147 Priority Encoder encodes highest active-low switch input to BCD', () => {
+  const enc = cloneProject(ENCODER_74147_LAB2_SAMPLE);
+  const readBcd = (s: ReturnType<typeof stepSimulation>) =>
+    (s.pinLevels[pinKey('e47-p0', 'IN')] === 1 ? 1 : 0) +
+    (s.pinLevels[pinKey('e47-p1', 'IN')] === 1 ? 2 : 0) +
+    (s.pinLevels[pinKey('e47-p2', 'IN')] === 1 ? 4 : 0) +
+    (s.pinLevels[pinKey('e47-p3', 'IN')] === 1 ? 8 : 0);
+
+  // Default SW3 closed -> BCD 3 (0011)
+  let snap = stepSimulation(enc.components, enc.wires, enc.junctions, enc.wireLabels, null, 50);
+  assert.equal(readBcd(snap), 3);
+
+  // Close SW9 while SW3 stays closed -> highest priority 9 (1001)
+  enc.components.find((c) => c.id === 'e47-sw9')!.state = { closed: true };
+  snap = stepSimulation(enc.components, enc.wires, enc.junctions, enc.wireLabels, snap, 50);
+  assert.equal(readBcd(snap), 9);
+
+  // Open all switches -> BCD 0 (0000)
+  for (let i = 1; i <= 9; i++) {
+    enc.components.find((c) => c.id === `e47-sw${i}`)!.state = { closed: false };
+  }
+  snap = stepSimulation(enc.components, enc.wires, enc.junctions, enc.wireLabels, snap, 50);
+  assert.equal(readBcd(snap), 0);
+});
+
+test('Decoders Lab (74138 + Full Adder and 74155 wired as 3x8 Decoder) decodes minterms accurately', () => {
+  const dec = cloneProject(DECODER_74138_74155_SAMPLE);
+  // Default 74138: A=1, B=0, C=1 -> index 5 (~Y5 = 0, others = 1); Full Adder(1,0,1) -> SUM=0, COUT=1
+  // Default 74155: ~E=0, C=0, B=1, A=0 -> index 2 (M2 = 0, others = 1)
+  let snap = stepSimulation(dec.components, dec.wires, dec.junctions, dec.wireLabels, null, 50);
+  for (let i = 0; i < 8; i++) {
+    assert.equal(snap.pinLevels[pinKey(`d38-py${i}`, 'IN')], i === 5 ? 0 : 1, `74138 ~Y${i}`);
+    assert.equal(snap.pinLevels[pinKey(`d55-p${i}`, 'IN')], i === 2 ? 0 : 1, `74155 ~${i} when C=0`);
+  }
+  assert.equal(snap.pinLevels[pinKey('d38-psum', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('d38-pcout', 'IN')], 1);
+
+  // Flip 74155 C2 = 1 -> index 6 (M6 = 0, others = 1)
+  dec.components.find((c) => c.id === 'd55-c')!.state = { logicValue: 1 };
+  snap = stepSimulation(dec.components, dec.wires, dec.junctions, dec.wireLabels, snap, 50);
+  for (let i = 0; i < 8; i++) {
+    assert.equal(snap.pinLevels[pinKey(`d55-p${i}`, 'IN')], i === 6 ? 0 : 1, `74155 ~${i} when C=1`);
+  }
+});
+
+test('Multiplexer Lab 74153 implements 1-Bit Full Adder across all 8 input states', () => {
+  const mux = cloneProject(MUX_74153_FULL_ADDER_SAMPLE);
+  let snap: ReturnType<typeof stepSimulation> | null = null;
+  for (const a of [0, 1] as const) {
+    for (const b of [0, 1] as const) {
+      for (const cin of [0, 1] as const) {
+        mux.components.find((c) => c.id === 'm53-a')!.state = { logicValue: a };
+        mux.components.find((c) => c.id === 'm53-b')!.state = { logicValue: b };
+        mux.components.find((c) => c.id === 'm53-cin')!.state = { logicValue: cin };
+        snap = stepSimulation(mux.components, mux.wires, mux.junctions, mux.wireLabels, snap, 50);
+        const sum = (a ^ b ^ cin) as 0 | 1;
+        const cout = ((a & b) | (cin & (a ^ b))) as 0 | 1;
+        assert.equal(snap.pinLevels[pinKey('m53-psum', 'IN')], sum, `SUM for (${a},${b},${cin})`);
+        assert.equal(snap.pinLevels[pinKey('m53-pcout', 'IN')], cout, `COUT for (${a},${b},${cin})`);
+      }
+    }
+  }
+});
+
+test('Comparators Lab (8-bit cascaded 7485 & 2-bit 7486/7432) handles A=B, A>B, A<B accurately', () => {
+  const cmp = cloneProject(COMPARATOR_7485_7486_SAMPLE);
+
+  // Default: A = B = 0101_1010 -> P_EQ=1, P_GT=0, P_LT=0; 2-bit X=01, Y=11 (A!=B) -> F=1
+  let snap = stepSimulation(cmp.components, cmp.wires, cmp.junctions, cmp.wireLabels, null, 50);
+  assert.equal(snap.pinLevels[pinKey('c85-pgt', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('c85-peq', 'IN')], 1);
+  assert.equal(snap.pinLevels[pinKey('c85-plt', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('c2-pf', 'IN')], 1);
+
+  // Lower-nibble difference: A0 = 1 (A > B via cascade from U1 -> U2)
+  cmp.components.find((c) => c.id === 'c85-a0')!.state = { logicValue: 1 };
+  // Also make 2-bit inputs equal: X1 = 1 (X=11, Y=11 -> F=0)
+  cmp.components.find((c) => c.id === 'c2-a1')!.state = { logicValue: 1 };
+  snap = stepSimulation(cmp.components, cmp.wires, cmp.junctions, cmp.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('c85-pgt', 'IN')], 1);
+  assert.equal(snap.pinLevels[pinKey('c85-peq', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('c85-plt', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('c2-pf', 'IN')], 0);
+
+  // Upper-nibble override: B7 = 1 (A7=0 < B7=1, overrides lower nibble A0 > B0 -> A < B)
+  cmp.components.find((c) => c.id === 'c85-b7')!.state = { logicValue: 1 };
+  snap = stepSimulation(cmp.components, cmp.wires, cmp.junctions, cmp.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('c85-pgt', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('c85-peq', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('c85-plt', 'IN')], 1);
+});
+
+test('RTL NPN Gates, 7404 LED VOH, 7400 TTL vs 4011 CMOS meters, and TTL open-input floating HIGH', () => {
+  const rtl = cloneProject(RTL_NPN_TTL_CMOS_SAMPLE);
+
+  // Initial: A_NOT=0 -> X_NOT=1; A_NOR=0, B_NOR=0 -> X_NOR=1; IN_04=0 -> 7404 out=1 (LED lit, loaded VOH < 3.6V); SW_TTL=0 -> Vo=LOW; SW_CMOS=0 -> Vo=LOW
+  let snap = stepSimulation(rtl.components, rtl.wires, rtl.junctions, rtl.wireLabels, null, 50);
+  assert.equal(snap.pinLevels[pinKey('rnp-p1', 'IN')], 1);
+  assert.equal(snap.pinLevels[pinKey('rnp-p2', 'IN')], 1);
+  assert.equal(snap.pinLevels[pinKey('t4-led', 'A')], 1);
+  assert.ok(snap.componentMemory['t4-vm'].mv >= 2800 && snap.componentMemory['t4-vm'].mv < 3500, `7404 loaded VOH=${snap.componentMemory['t4-vm'].mv}`);
+  assert.ok(snap.componentMemory['cmp-vm1'].mv <= 400, `TTL VOL=${snap.componentMemory['cmp-vm1'].mv}`);
+  assert.ok(snap.componentMemory['cmp-vm2'].mv <= 100, `CMOS VOL=${snap.componentMemory['cmp-vm2'].mv}`);
+
+  // Flip A_NOT=1, A_NOR=1, IN_04=1, SW_TTL=1, SW_CMOS=1
+  rtl.components.find((c) => c.id === 'rnp-in1')!.state = { logicValue: 1 };
+  rtl.components.find((c) => c.id === 'rnp-ina')!.state = { logicValue: 1 };
+  rtl.components.find((c) => c.id === 't4-in')!.state = { logicValue: 1 };
+  rtl.components.find((c) => c.id === 'cmp-sw1')!.state = { logicValue: 1 };
+  rtl.components.find((c) => c.id === 'cmp-sw2')!.state = { logicValue: 1 };
+  snap = stepSimulation(rtl.components, rtl.wires, rtl.junctions, rtl.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('rnp-p1', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('rnp-p2', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('t4-led', 'A')], 0);
+  assert.ok(snap.componentMemory['t4-vm'].mv <= 400, `7404 VOL=${snap.componentMemory['t4-vm'].mv}`);
+  assert.ok(snap.componentMemory['cmp-vm1'].mv >= 3400 && snap.componentMemory['cmp-vm1'].mv <= 3800, `TTL VOH=${snap.componentMemory['cmp-vm1'].mv}`);
+  assert.ok(snap.componentMemory['cmp-vm2'].mv >= 4900, `CMOS VOH=${snap.componentMemory['cmp-vm2'].mv}`);
+
+  // Test RTL NOR (0,1)->0 and (1,1)->0
+  rtl.components.find((c) => c.id === 'rnp-ina')!.state = { logicValue: 0 };
+  rtl.components.find((c) => c.id === 'rnp-inb')!.state = { logicValue: 1 };
+  snap = stepSimulation(rtl.components, rtl.wires, rtl.junctions, rtl.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('rnp-p2', 'IN')], 0);
+
+  // Standalone 7400 TTL open input ('Z') floats HIGH: A=1, B=open -> NAND(1,1) = 0; A=0, B=open -> NAND(0,1) = 1
+  const ttlOpenComps: PlacedComponent[] = [
+    { id: 's1', deviceType: 'LOGICSTATE', reference: 'A', value: '1', x: -1000, y: -100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'g1', deviceType: '7400', reference: 'U1', value: '7400', x: 0, y: 0, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'p1', deviceType: 'LOGICPROBE', reference: 'F', value: 'F', x: 1000, y: 0, rotation: 0, mirrorX: false, mirrorY: false },
+  ];
+  const ttlOpenWires = [
+    { id: 'w1', points: [{ x: -700, y: -100 }, { x: -400, y: -100 }] },
+    { id: 'w2', points: [{ x: 400, y: 0 }, { x: 700, y: 0 }] },
+  ];
+  let ttlSnap = stepSimulation(ttlOpenComps, ttlOpenWires, [], [], null, 50);
+  assert.equal(ttlSnap.pinLevels[pinKey('p1', 'IN')], 0, '7400 with A=1 and B=open must output 0');
+  ttlOpenComps[0].state = { logicValue: 0 };
+  ttlSnap = stepSimulation(ttlOpenComps, ttlOpenWires, [], [], ttlSnap, 50);
+  assert.equal(ttlSnap.pinLevels[pinKey('p1', 'IN')], 1, '7400 with A=0 and B=open must output 1');
 });
 

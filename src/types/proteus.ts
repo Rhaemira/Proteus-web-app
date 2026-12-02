@@ -15,6 +15,7 @@ export type DeviceCategory =
   | 'Debugging Tools'
   | 'Switches & Relays'
   | 'Optoelectronics'
+  | 'Transistors'
   | 'Terminals & Sources'
   | 'Virtual Instruments';
 
@@ -27,6 +28,7 @@ export type SymbolShape =
   | 'NOR'
   | 'XOR'
   | 'XNOR'
+  | 'NPN'
   | 'IC_BOX'
   | 'RESISTOR'
   | 'LOGICSTATE'

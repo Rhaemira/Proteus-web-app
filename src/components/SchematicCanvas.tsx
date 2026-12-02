@@ -305,6 +305,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           : null;
 
       for (const pin of def.pins) {
+        if (def.shape === 'NPN') continue;
         let x2 = pin.dx;
         let y2 = pin.dy;
         if (def.shape === 'POWER' || def.shape === 'GROUND') {
@@ -446,6 +447,46 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
             ctx.fill();
             ctx.stroke();
           }
+          break;
+        }
+        case 'NPN': {
+          // Outer cream circle
+          ctx.fillStyle = fill;
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 14;
+          ctx.beginPath();
+          ctx.arc(-10, 0, 175, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Leads to B(-300,0), C(0,-300), E(0,300)
+          ctx.lineWidth = 12;
+          ctx.beginPath();
+          ctx.moveTo(-300, 0);
+          ctx.lineTo(-75, 0);
+          ctx.moveTo(0, -300);
+          ctx.lineTo(0, -145);
+          ctx.lineTo(-75, -55);
+          ctx.moveTo(0, 300);
+          ctx.lineTo(0, 145);
+          ctx.lineTo(-75, 55);
+          ctx.stroke();
+
+          // Thick vertical base bar
+          ctx.lineWidth = 22;
+          ctx.beginPath();
+          ctx.moveTo(-75, -105);
+          ctx.lineTo(-75, 105);
+          ctx.stroke();
+
+          // NPN outward emitter arrow pointing toward (0, 145)
+          ctx.fillStyle = stroke;
+          ctx.beginPath();
+          ctx.moveTo(0, 145);
+          ctx.lineTo(-42, 128);
+          ctx.lineTo(-14, 92);
+          ctx.closePath();
+          ctx.fill();
           break;
         }
         case 'RESISTOR': {
