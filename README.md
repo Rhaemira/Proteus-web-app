@@ -49,7 +49,6 @@ An interactive **Proteus 8.13 ISIS Schematic Capture & Digital Logic Simulator**
 
 ## Quick Start on macOS
 
-> **Brand new to Terminal or web development?** Follow the detailed beginner guide in **[`docs/MACOS_AND_GITHUB_GUIDE.md`](docs/MACOS_AND_GITHUB_GUIDE.md)**.
 
 ### 1. Prerequisites
 Install **Node.js (LTS)** from [nodejs.org](https://nodejs.org) (this automatically installs `npm`).
