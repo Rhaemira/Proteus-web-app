@@ -674,26 +674,47 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
             }
           }
 
-          const onColor = def.color || '#22c55e';
+          const baseColor = def.color || '#22c55e';
+          const onColor =
+            baseColor === '#3b82f6'
+              ? '#3b9eff'
+              : baseColor === '#ef4444'
+              ? '#ff2b2b'
+              : '#22c55e';
+          const coreColor =
+            baseColor === '#3b82f6'
+              ? '#93c5fd'
+              : baseColor === '#ef4444'
+              ? '#fca5a5'
+              : '#86efac';
           const offColor =
-            onColor === '#3b82f6'
-              ? '#1e1b4b'
-              : onColor === '#ef4444'
-              ? '#581111'
-              : '#163826';
+            baseColor === '#3b82f6'
+              ? '#241429'
+              : baseColor === '#ef4444'
+              ? '#4f1014'
+              : '#163423';
           const drawSeg = (x1: number, y1: number, x2: number, y2: number, active: boolean) => {
             ctx.save();
             ctx.strokeStyle = active ? onColor : offColor;
             if (active) {
               ctx.shadowColor = onColor;
-              ctx.shadowBlur = 10;
+              ctx.shadowBlur = 14;
             }
-            ctx.lineWidth = 38;
+            ctx.lineWidth = 40;
             ctx.lineCap = 'round';
             ctx.beginPath();
             ctx.moveTo(x1, y1);
             ctx.lineTo(x2, y2);
             ctx.stroke();
+            if (active) {
+              ctx.shadowBlur = 0;
+              ctx.strokeStyle = coreColor;
+              ctx.lineWidth = 14;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(x2, y2);
+              ctx.stroke();
+            }
             ctx.restore();
           };
           const sw = hw - 90;
@@ -1664,6 +1685,23 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         setWireDraft(merged);
       }
       return;
+    }
+
+    // 1b. During active simulation, interactive controls (LOGICSTATE / SWITCH / BUTTON) toggle immediately without starting wires or showing edit selection boxes
+    if (simStatus !== 'stopped') {
+      const interactiveHit = hitTestComponent(wPos, project.components);
+      if (
+        interactiveHit &&
+        (interactiveHit.deviceType === 'LOGICSTATE' || interactiveHit.deviceType === 'SWITCH')
+      ) {
+        onToggleInteractive(interactiveHit.id);
+        return;
+      }
+      if (interactiveHit && interactiveHit.deviceType === 'BUTTON') {
+        buttonHeldRef.current = interactiveHit.id;
+        onToggleInteractive(interactiveHit.id, true);
+        return;
+      }
     }
 
     // 2. Check Pin Click FIRST (Proteus allows starting a wire from any pin in Selection or Component mode!)
