@@ -83,7 +83,9 @@ const DEFAULT_PICKED_DEVICES = [
   'LED-RED',
   'LED-GREEN',
   '7SEG-COM-ANODE',
+  '7SEG-COM-CAT-BLUE',
   '7SEG-COM-CAT-GRN',
+  '7SEG-COM-CAT-RED',
   '7SEG-BCD',
   'SWITCH',
   'BUTTON',
@@ -572,7 +574,14 @@ export default function App() {
     setOpenInstrumentIds([]);
     setProject(cloneProject(sample.project));
     setActiveTab('schematic');
-    setViewport((v) => ({ ...v, panX: 0, panY: 0, zoom: 0.78 }));
+    setViewport((v) => {
+      const fitZoom = Math.min(
+        (v.width - 40) / (10400 * 0.2),
+        (v.height - 40) / (7200 * 0.2),
+        0.78
+      );
+      return { ...v, panX: 0, panY: 0, zoom: Math.max(MIN_ZOOM, fitZoom) };
+    });
     setStatusMessage(`Loaded sample project: ${sample.name}`);
   }, []);
 

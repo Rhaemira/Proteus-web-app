@@ -1842,6 +1842,551 @@ export const RTL_NPN_TTL_CMOS_SAMPLE: SchematicProject = {
   ],
 };
 
+function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): SchematicProject {
+  const isAnode = mode === 'anode-red';
+  const p = isAnode ? 'b2a' : 'b2b';
+
+  const components: SchematicProject['components'] = [
+    // BCD Inputs A (MSB) .. D (LSB)
+    {
+      id: `${p}-a`,
+      deviceType: 'LOGICSTATE',
+      reference: 'A',
+      value: 'A (8)',
+      x: -4700,
+      y: -2400,
+      rotation: 0,
+      mirrorX: false,
+      mirrorY: false,
+      state: { logicValue: isAnode ? 1 : 0 },
+    },
+    {
+      id: `${p}-b`,
+      deviceType: 'LOGICSTATE',
+      reference: 'B',
+      value: 'B (4)',
+      x: -4700,
+      y: -1200,
+      rotation: 0,
+      mirrorX: false,
+      mirrorY: false,
+      state: { logicValue: 0 },
+    },
+    {
+      id: `${p}-c`,
+      deviceType: 'LOGICSTATE',
+      reference: 'C',
+      value: 'C (2)',
+      x: -4700,
+      y: 0,
+      rotation: 0,
+      mirrorX: false,
+      mirrorY: false,
+      state: { logicValue: 0 },
+    },
+    {
+      id: `${p}-d`,
+      deviceType: 'LOGICSTATE',
+      reference: 'D',
+      value: 'D (1)',
+      x: -4700,
+      y: 1200,
+      rotation: 0,
+      mirrorX: false,
+      mirrorY: false,
+      state: { logicValue: isAnode ? 0 : 1 },
+    },
+  ];
+
+  // Input NOT gates
+  if (isAnode) {
+    components.push({
+      id: `${p}-na`,
+      deviceType: 'NOT',
+      reference: 'U1',
+      value: 'NOT',
+      x: -3500,
+      y: -2400,
+      rotation: 0,
+      mirrorX: false,
+      mirrorY: false,
+    });
+  }
+  components.push(
+    {
+      id: `${p}-nb`,
+      deviceType: 'NOT',
+      reference: isAnode ? 'U2' : 'U1',
+      value: 'NOT',
+      x: -3500,
+      y: -1200,
+      rotation: 0,
+      mirrorX: false,
+      mirrorY: false,
+      hideValue: !isAnode,
+    },
+    {
+      id: `${p}-nc`,
+      deviceType: 'NOT',
+      reference: isAnode ? 'U3' : 'U2',
+      value: 'NOT',
+      x: -3500,
+      y: 0,
+      rotation: 0,
+      mirrorX: false,
+      mirrorY: false,
+      hideValue: !isAnode,
+    },
+    {
+      id: `${p}-nd`,
+      deviceType: 'NOT',
+      reference: isAnode ? 'U4' : 'U3',
+      value: 'NOT',
+      x: -3500,
+      y: 1200,
+      rotation: 0,
+      mirrorX: false,
+      mirrorY: false,
+      hideValue: !isAnode,
+    }
+  );
+
+  // AND product terms (600-unit vertical pitch so reference & value labels never touch)
+  const andDefs: Array<{ id: string; ref: string; x: number; y: number }> = [
+    ...(isAnode ? [{ id: `${p}-and-nab`, ref: 'U5', x: -2100, y: -2400 }] : []),
+    { id: `${p}-and-bd`, ref: isAnode ? 'U6' : 'U4', x: -2100, y: -1800 },
+    { id: `${p}-and-nbnd`, ref: isAnode ? 'U7' : 'U5', x: -2100, y: -1200 },
+    { id: `${p}-and-ncnd`, ref: isAnode ? 'U8' : 'U6', x: -2100, y: -600 },
+    { id: `${p}-and-cd`, ref: isAnode ? 'U9' : 'U7', x: -2100, y: 0 },
+    { id: `${p}-and-cnd`, ref: isAnode ? 'U10' : 'U8', x: -2100, y: 600 },
+    { id: `${p}-and-nbc`, ref: isAnode ? 'U11' : 'U9', x: -2100, y: 1200 },
+    { id: `${p}-and-bnc`, ref: isAnode ? 'U12' : 'U10', x: -2100, y: 1800 },
+    { id: `${p}-and-bnd`, ref: isAnode ? 'U17' : 'U11', x: -2100, y: 2400 },
+    { id: `${p}-and-bncd`, ref: isAnode ? 'U32' : 'U12', x: -2100, y: 3000 },
+  ];
+  for (const g of andDefs) {
+    components.push({
+      id: g.id,
+      deviceType: 'AND',
+      reference: g.ref,
+      value: 'AND',
+      x: g.x,
+      y: g.y,
+      rotation: 0,
+      mirrorX: false,
+      mirrorY: false,
+      hideValue: !isAnode,
+    });
+  }
+
+  // OR sum-of-products gates (600-unit vertical pitch inside sheet bounds)
+  const orDefs: Array<{ id: string; ref: string; x: number; y: number }> = [
+    { id: `${p}-or-a1`, ref: 'U20', x: 700, y: -2400 },
+    { id: `${p}-or-a2`, ref: 'U21', x: 700, y: -1800 },
+    { id: `${p}-or-a`, ref: 'U22', x: 1600, y: -2000 },
+    { id: `${p}-or-b1`, ref: 'U23', x: 700, y: -1200 },
+    { id: `${p}-or-b`, ref: 'U24', x: 1600, y: -1400 },
+    { id: `${p}-or-c1`, ref: 'U25', x: 700, y: -600 },
+    { id: `${p}-or-c`, ref: 'U26', x: 1600, y: -800 },
+    { id: `${p}-or-d1`, ref: 'U13', x: 700, y: 0 },
+    { id: `${p}-or-d2`, ref: 'U14', x: 700, y: 600 },
+    { id: `${p}-or-d3`, ref: 'U15', x: 1600, y: 0 },
+    { id: `${p}-or-d`, ref: 'U18', x: 2500, y: 200 },
+    { id: `${p}-or-e`, ref: 'U16', x: 2500, y: 1000 },
+    { id: `${p}-or-f1`, ref: 'U27', x: 700, y: 1200 },
+    { id: `${p}-or-f2`, ref: 'U28', x: 700, y: 1800 },
+    { id: `${p}-or-f`, ref: 'U19', x: 1600, y: 1800 },
+    { id: `${p}-or-g1`, ref: 'U29', x: 700, y: 2400 },
+    { id: `${p}-or-g2`, ref: 'U30', x: 700, y: 3000 },
+    { id: `${p}-or-g`, ref: 'U31', x: 1600, y: 2400 },
+  ];
+  for (const g of orDefs) {
+    components.push({
+      id: g.id,
+      deviceType: 'OR',
+      reference: g.ref,
+      value: 'OR',
+      x: g.x,
+      y: g.y,
+      rotation: 0,
+      mirrorX: false,
+      mirrorY: false,
+      hideValue: !isAnode,
+    });
+  }
+
+  // Output stage: either direct 7SEG-COM-CAT-BLUE + GROUND, or 7 output NOT inverters + 7SEG-COM-ANODE + POWER
+  if (isAnode) {
+    const outInvs = [
+      { id: `${p}-inv-a`, ref: 'U40', y: -1500 },
+      { id: `${p}-inv-b`, ref: 'U34', y: -1000 },
+      { id: `${p}-inv-c`, ref: 'U35', y: -500 },
+      { id: `${p}-inv-d`, ref: 'U36', y: 0 },
+      { id: `${p}-inv-e`, ref: 'U37', y: 500 },
+      { id: `${p}-inv-f`, ref: 'U38', y: 1200 },
+      { id: `${p}-inv-g`, ref: 'U39', y: 1800 },
+    ];
+    for (const inv of outInvs) {
+      components.push({
+        id: inv.id,
+        deviceType: 'NOT',
+        reference: inv.ref,
+        value: 'NOT',
+        x: 3300,
+        y: inv.y,
+        rotation: 0,
+        mirrorX: false,
+        mirrorY: false,
+      });
+    }
+    components.push(
+      {
+        id: `${p}-ds1`,
+        deviceType: '7SEG-COM-ANODE',
+        reference: 'DS1',
+        value: '7SEG-CA',
+        x: 4700,
+        y: 0,
+        rotation: 0,
+        mirrorX: false,
+        mirrorY: false,
+      },
+      {
+        id: `${p}-vcc`,
+        deviceType: 'POWER',
+        reference: 'VCC1',
+        value: '+5V',
+        x: 4700,
+        y: -1300,
+        rotation: 0,
+        mirrorX: false,
+        mirrorY: false,
+      }
+    );
+  } else {
+    components.push(
+      {
+        id: `${p}-ds1`,
+        deviceType: '7SEG-COM-CAT-BLUE',
+        reference: 'DS1',
+        value: '7SEG-BLUE',
+        x: 4400,
+        y: 200,
+        rotation: 0,
+        mirrorX: false,
+        mirrorY: false,
+      },
+      {
+        id: `${p}-gnd`,
+        deviceType: 'GROUND',
+        reference: 'GND1',
+        value: 'GND',
+        x: 4400,
+        y: 1400,
+        rotation: 0,
+        mirrorX: false,
+        mirrorY: false,
+      }
+    );
+  }
+
+  // Wires & Junctions
+  const wires: SchematicProject['wires'] = [];
+  const junctions: SchematicProject['junctions'] = [];
+  let wireIdx = 1;
+  let juncIdx = 1;
+  const addWire = (pts: Array<{ x: number; y: number }>) => {
+    wires.push({ id: `${p}-w${wireIdx++}`, points: pts });
+  };
+  const addJunc = (x: number, y: number) => {
+    junctions.push({ id: `${p}-j${juncIdx++}`, x, y });
+  };
+
+  // Left vertical input & inverted trunks
+  const LEFT_X: Record<string, number> = {
+    A: -4300,
+    B: -4200,
+    C: -4100,
+    D: -4000,
+    nA: -3000,
+    nB: -2900,
+    nC: -2800,
+    nD: -2700,
+  };
+
+  const BUS_X: Record<string, number> = {
+    A: -1400,
+    B: -1300,
+    C: -1200,
+    D: -1100,
+    nB: -1000,
+    nC: -900,
+    nD: -800,
+    nAB: -700,
+    BD: -600,
+    nBnD: -500,
+    nCnD: -400,
+    CD: -300,
+    CnD: -200,
+    nBC: -100,
+    BnC: 0,
+    BnD: 100,
+    BnCD: 200,
+  };
+  const FEED_Y: Record<string, number> = {
+    A: -2800,
+    B: -2900,
+    C: -3000,
+    D: -3100,
+    nB: -3200,
+    nC: -3300,
+    nD: -3400,
+    nAB: -2400,
+    BD: -1800,
+    nBnD: -1200,
+    nCnD: -600,
+    CD: 0,
+    CnD: 600,
+    nBC: 1200,
+    BnC: 1800,
+    BnD: 2400,
+    BnCD: 3000,
+  };
+
+  // Connect input pins to input vertical trunks & top bus feeds
+  if (isAnode) {
+    addWire([{ x: -4400, y: -2400 }, { x: -3900, y: -2400 }]);
+    addJunc(-4300, -2400);
+  } else {
+    addWire([{ x: -4400, y: -2400 }, { x: -4300, y: -2400 }]);
+  }
+  addWire([{ x: -4300, y: -2400 }, { x: -4300, y: FEED_Y.A }, { x: BUS_X.A, y: FEED_Y.A }]);
+
+  addWire([{ x: -4400, y: -1200 }, { x: -3900, y: -1200 }]);
+  addJunc(-4200, -1200);
+  addWire([{ x: -4200, y: FEED_Y.B }, { x: -4200, y: 2300 }]);
+  addWire([{ x: -4200, y: FEED_Y.B }, { x: BUS_X.B, y: FEED_Y.B }]);
+
+  addWire([{ x: -4400, y: 0 }, { x: -3900, y: 0 }]);
+  addJunc(-4100, 0);
+  addWire([{ x: -4100, y: FEED_Y.C }, { x: -4100, y: 1300 }]);
+  addWire([{ x: -4100, y: FEED_Y.C }, { x: BUS_X.C, y: FEED_Y.C }]);
+
+  addWire([{ x: -4400, y: 1200 }, { x: -3900, y: 1200 }]);
+  addJunc(-4000, 1200);
+  addWire([{ x: -4000, y: FEED_Y.D }, { x: -4000, y: 3100 }]);
+  addWire([{ x: -4000, y: FEED_Y.D }, { x: BUS_X.D, y: FEED_Y.D }]);
+
+  // Inverted trunks
+  if (isAnode) {
+    addWire([{ x: -3100, y: -2400 }, { x: -3000, y: -2400 }, { x: -3000, y: -2500 }, { x: -2500, y: -2500 }]);
+    addWire([{ x: LEFT_X.B, y: -2300 }, { x: -2500, y: -2300 }]);
+    addJunc(LEFT_X.B, -2300);
+  }
+  addWire([{ x: -3100, y: -1200 }, { x: -2900, y: -1200 }]);
+  addJunc(-2900, -1200);
+  addWire([{ x: -2900, y: FEED_Y.nB }, { x: -2900, y: 1100 }]);
+  addWire([{ x: -2900, y: FEED_Y.nB }, { x: BUS_X.nB, y: FEED_Y.nB }]);
+
+  addWire([{ x: -3100, y: 0 }, { x: -2800, y: 0 }]);
+  addJunc(-2800, 0);
+  addWire([{ x: -2800, y: FEED_Y.nC }, { x: -2800, y: 1900 }]);
+  addWire([{ x: -2800, y: FEED_Y.nC }, { x: BUS_X.nC, y: FEED_Y.nC }]);
+
+  addWire([{ x: -3100, y: 1200 }, { x: -2700, y: 1200 }]);
+  addJunc(-2700, 1200);
+  addWire([{ x: -2700, y: FEED_Y.nD }, { x: -2700, y: 2500 }]);
+  addWire([{ x: -2700, y: FEED_Y.nD }, { x: BUS_X.nD, y: FEED_Y.nD }]);
+
+  // Left AND taps (all on unique ODD y-coordinates!)
+  const andInputTaps: Array<{ sig: keyof typeof LEFT_X; y: number }> = [
+    { sig: 'B', y: -1900 },
+    { sig: 'D', y: -1700 },
+    { sig: 'nB', y: -1300 },
+    { sig: 'nD', y: -1100 },
+    { sig: 'nC', y: -700 },
+    { sig: 'nD', y: -500 },
+    { sig: 'C', y: -100 },
+    { sig: 'D', y: 100 },
+    { sig: 'C', y: 500 },
+    { sig: 'nD', y: 700 },
+    { sig: 'nB', y: 1100 },
+    { sig: 'C', y: 1300 },
+    { sig: 'B', y: 1700 },
+    { sig: 'nC', y: 1900 },
+    { sig: 'B', y: 2300 },
+    { sig: 'nD', y: 2500 },
+    { sig: 'D', y: 3100 },
+  ];
+  for (const tap of andInputTaps) {
+    addWire([{ x: LEFT_X[tap.sig], y: tap.y }, { x: -2500, y: tap.y }]);
+    addJunc(LEFT_X[tap.sig], tap.y);
+  }
+  // Cascaded B.!C.D AND gate at (-2100, 3000) receives BnC from (-1700, 1800)
+  addJunc(-1600, 1800);
+  addWire([
+    { x: -1600, y: 1800 },
+    { x: -1600, y: 2700 },
+    { x: -2600, y: 2700 },
+    { x: -2600, y: 2900 },
+    { x: -2500, y: 2900 },
+  ]);
+
+  // Connect AND outputs into central bus columns
+  if (isAnode) {
+    addWire([{ x: -1700, y: -2400 }, { x: BUS_X.nAB, y: -2400 }]);
+  }
+  addWire([{ x: -1700, y: -1800 }, { x: BUS_X.BD, y: -1800 }]);
+  addWire([{ x: -1700, y: -1200 }, { x: BUS_X.nBnD, y: -1200 }]);
+  addWire([{ x: -1700, y: -600 }, { x: BUS_X.nCnD, y: -600 }]);
+  addWire([{ x: -1700, y: 0 }, { x: BUS_X.CD, y: 0 }]);
+  addWire([{ x: -1700, y: 600 }, { x: BUS_X.CnD, y: 600 }]);
+  addWire([{ x: -1700, y: 1200 }, { x: BUS_X.nBC, y: 1200 }]);
+  addWire([{ x: -1700, y: 1800 }, { x: BUS_X.BnC, y: 1800 }]);
+  addWire([{ x: -1700, y: 2400 }, { x: BUS_X.BnD, y: 2400 }]);
+  addWire([{ x: -1700, y: 3000 }, { x: BUS_X.BnCD, y: 3000 }]);
+
+  // OR taps from central bus columns (every tap y is a unique ODD hundred!)
+  const orTaps: Array<{ sig: string; targetX: number; y: number }> = [
+    { sig: 'A', targetX: 300, y: -2500 },
+    { sig: 'C', targetX: 300, y: -2300 },
+    { sig: 'BD', targetX: 300, y: -1900 },
+    { sig: 'nBnD', targetX: 300, y: -1700 },
+    { sig: 'nB', targetX: 1200, y: -1500 },
+    { sig: 'nCnD', targetX: 300, y: -1300 },
+    { sig: 'CD', targetX: 300, y: -1100 },
+    { sig: 'D', targetX: 1200, y: -900 },
+    { sig: isAnode ? 'nAB' : 'B', targetX: 300, y: -700 },
+    { sig: 'nC', targetX: 300, y: -500 },
+    { sig: 'nBnD', targetX: 300, y: -100 },
+    { sig: 'nBC', targetX: 300, y: 100 },
+    { sig: 'A', targetX: 2100, y: 300 },
+    { sig: 'CnD', targetX: 300, y: 500 },
+    { sig: 'BnCD', targetX: 300, y: 700 },
+    { sig: 'nBnD', targetX: 2100, y: 900 },
+    { sig: 'A', targetX: 300, y: 1100 },
+    { sig: 'nCnD', targetX: 300, y: 1300 },
+    { sig: 'CnD', targetX: 2100, y: 1500 },
+    { sig: 'BnC', targetX: 300, y: 1700 },
+    { sig: 'BnD', targetX: 300, y: 1900 },
+    { sig: 'A', targetX: 300, y: 2300 },
+    { sig: 'nBC', targetX: 300, y: 2500 },
+    { sig: 'BnC', targetX: 300, y: 2900 },
+    { sig: 'CnD', targetX: 300, y: 3100 },
+  ];
+
+  const sigTapYs = new Map<string, number[]>();
+  for (const t of orTaps) {
+    const list = sigTapYs.get(t.sig) ?? [];
+    list.push(t.y);
+    sigTapYs.set(t.sig, list);
+  }
+  for (const [sig, ys] of sigTapYs.entries()) {
+    const bx = BUS_X[sig];
+    const minY = Math.min(FEED_Y[sig], ...ys);
+    const maxY = Math.max(FEED_Y[sig], ...ys);
+    addWire([{ x: bx, y: minY }, { x: bx, y: maxY }]);
+    if (FEED_Y[sig] > minY && FEED_Y[sig] < maxY) {
+      addJunc(bx, FEED_Y[sig]);
+    }
+    for (const ty of ys) {
+      const tap = orTaps.find((o) => o.sig === sig && o.y === ty)!;
+      if (sig === 'CnD' && ty === 1500) {
+        addWire([
+          { x: bx, y: 1500 },
+          { x: 2100, y: 1500 },
+          { x: 2100, y: 1100 },
+        ]);
+      } else {
+        addWire([{ x: bx, y: ty }, { x: tap.targetX, y: ty }]);
+      }
+      addJunc(bx, ty);
+    }
+  }
+
+  // Cascade wires inside OR stage
+  // Segment A: or_a1 (-2400) & or_a2 (-1800) -> or_a (-2000)
+  addWire([{ x: 1100, y: -2400 }, { x: 1200, y: -2400 }, { x: 1200, y: -2100 }]);
+  addWire([{ x: 1100, y: -1800 }, { x: 1200, y: -1800 }, { x: 1200, y: -1900 }]);
+  // Segment B: or_b1 (-1200) -> or_b (-1400)
+  addWire([{ x: 1100, y: -1200 }, { x: 1100, y: -1300 }, { x: 1200, y: -1300 }]);
+  // Segment C: or_c1 (-600) -> or_c (-800)
+  addWire([{ x: 1100, y: -600 }, { x: 1100, y: -700 }, { x: 1200, y: -700 }]);
+  // Segment D: or_d1 (0) & or_d2 (600) -> or_d3 (0) -> or_d (200)
+  addWire([{ x: 1100, y: 0 }, { x: 1100, y: -100 }, { x: 1200, y: -100 }]);
+  addWire([{ x: 1100, y: 600 }, { x: 1100, y: 100 }, { x: 1200, y: 100 }]);
+  addWire([{ x: 2000, y: 0 }, { x: 2000, y: 100 }, { x: 2100, y: 100 }]);
+  // Segment F: or_f1 (1200) & or_f2 (1800) -> or_f (1800)
+  addWire([{ x: 1100, y: 1200 }, { x: 1200, y: 1200 }, { x: 1200, y: 1700 }]);
+  addWire([{ x: 1100, y: 1800 }, { x: 1100, y: 1900 }, { x: 1200, y: 1900 }]);
+  // Segment G: or_g1 (2400) & or_g2 (3000) -> or_g (2400)
+  addWire([{ x: 1100, y: 2400 }, { x: 1200, y: 2400 }, { x: 1200, y: 2300 }]);
+  addWire([{ x: 1100, y: 3000 }, { x: 1100, y: 2500 }, { x: 1200, y: 2500 }]);
+
+  // Output routing to Display
+  if (isAnode) {
+    // segA..segG -> U40, U34..U39 NOT inputs (x=2900)
+    addWire([{ x: 2000, y: -2000 }, { x: 2800, y: -2000 }, { x: 2800, y: -1500 }, { x: 2900, y: -1500 }]);
+    addWire([{ x: 2000, y: -1400 }, { x: 2700, y: -1400 }, { x: 2700, y: -1000 }, { x: 2900, y: -1000 }]);
+    addWire([{ x: 2000, y: -800 }, { x: 2600, y: -800 }, { x: 2600, y: -500 }, { x: 2900, y: -500 }]);
+    addWire([{ x: 2900, y: 200 }, { x: 2900, y: 0 }]);
+    addWire([{ x: 2900, y: 1000 }, { x: 2900, y: 500 }]);
+    addWire([{ x: 2000, y: 1800 }, { x: 2200, y: 1800 }, { x: 2200, y: 1200 }, { x: 2900, y: 1200 }]);
+    addWire([{ x: 2000, y: 2400 }, { x: 2800, y: 2400 }, { x: 2800, y: 1800 }, { x: 2900, y: 1800 }]);
+
+    // U40, U34..U39 NOT outputs (x=3700) -> 7SEG-COM-ANODE pins A..G (x=4100, y=-600..600 step 200)
+    addWire([{ x: 3700, y: -1500 }, { x: 4000, y: -1500 }, { x: 4000, y: -600 }, { x: 4100, y: -600 }]);
+    addWire([{ x: 3700, y: -1000 }, { x: 3900, y: -1000 }, { x: 3900, y: -400 }, { x: 4100, y: -400 }]);
+    addWire([{ x: 3700, y: -500 }, { x: 3800, y: -500 }, { x: 3800, y: -200 }, { x: 4100, y: -200 }]);
+    addWire([{ x: 3700, y: 0 }, { x: 4100, y: 0 }]);
+    addWire([{ x: 3700, y: 500 }, { x: 3800, y: 500 }, { x: 3800, y: 200 }, { x: 4100, y: 200 }]);
+    addWire([{ x: 3700, y: 1200 }, { x: 3900, y: 1200 }, { x: 3900, y: 400 }, { x: 4100, y: 400 }]);
+    addWire([{ x: 3700, y: 1800 }, { x: 4000, y: 1800 }, { x: 4000, y: 600 }, { x: 4100, y: 600 }]);
+
+    // POWER (+5V) -> COM pin at top of 7SEG-COM-ANODE
+    addWire([{ x: 4700, y: -1100 }, { x: 4700, y: -800 }]);
+  } else {
+    // segA..segG -> 7SEG-COM-CAT-BLUE pins A..G (x=3800, y=-100..500 step 100)
+    addWire([{ x: 2000, y: -2000 }, { x: 3700, y: -2000 }, { x: 3700, y: -100 }, { x: 3800, y: -100 }]);
+    addWire([{ x: 2000, y: -1400 }, { x: 3600, y: -1400 }, { x: 3600, y: 0 }, { x: 3800, y: 0 }]);
+    addWire([{ x: 2000, y: -800 }, { x: 3500, y: -800 }, { x: 3500, y: 100 }, { x: 3800, y: 100 }]);
+    addWire([{ x: 2900, y: 200 }, { x: 3800, y: 200 }]);
+    addWire([{ x: 2900, y: 1000 }, { x: 3500, y: 1000 }, { x: 3500, y: 300 }, { x: 3800, y: 300 }]);
+    addWire([{ x: 2000, y: 1800 }, { x: 3600, y: 1800 }, { x: 3600, y: 400 }, { x: 3800, y: 400 }]);
+    addWire([{ x: 2000, y: 2400 }, { x: 3700, y: 2400 }, { x: 3700, y: 500 }, { x: 3800, y: 500 }]);
+
+    // COM pin at bottom -> GROUND
+    addWire([{ x: 4400, y: 900 }, { x: 4400, y: 1200 }]);
+  }
+
+  return {
+    version: '8.13',
+    title: isAnode ? 'BCD to 7-Seg (Common Anode)' : 'BCD to 7-Seg (Common Cathode)',
+    author: 'Digital Systems Lab',
+    revision: '1.0',
+    sheetSize: 'A3',
+    components,
+    wires,
+    junctions,
+    wireLabels: [],
+    annotations: [
+      {
+        id: `${p}-note`,
+        x: -4700,
+        y: -3320,
+        text: isAnode
+          ? 'BCD to 7-Segment Decoder (Common Anode Red)'
+          : 'BCD to 7-Segment Decoder (Common Cathode Blue)',
+        fontSize: 13,
+        color: '#000080',
+      },
+    ],
+  };
+}
+
+export const BCD_7SEG_CATHODE_BLUE_SAMPLE: SchematicProject = createBcd7SegDecoderProject('cathode-blue');
+export const BCD_7SEG_ANODE_RED_SAMPLE: SchematicProject = createBcd7SegDecoderProject('anode-red');
+
 export const BLANK_PROJECT: SchematicProject = {
   version: '8.13',
   title: 'New Schematic',
@@ -1856,6 +2401,18 @@ export const BLANK_PROJECT: SchematicProject = {
 };
 
 export const SAMPLE_CIRCUITS: SampleCircuitEntry[] = [
+  {
+    id: 'bcd-7seg-cathode-blue',
+    name: 'BCD to 7-Segment Decoder (Common Cathode - Blue)',
+    subtitle: 'Discrete AND/OR/NOT BCD Decoder driving 7SEG-COM-CAT-BLUE + Ground',
+    project: BCD_7SEG_CATHODE_BLUE_SAMPLE,
+  },
+  {
+    id: 'bcd-7seg-anode-red',
+    name: 'BCD to 7-Segment Decoder (Common Anode - Red)',
+    subtitle: 'Discrete AND/OR/NOT BCD Decoder + Active-Low Inverters driving 7SEG-COM-ANODE (+5V)',
+    project: BCD_7SEG_ANODE_RED_SAMPLE,
+  },
   {
     id: 'encoder-74147-lab2',
     name: 'آزمایش ۲ (شکل ۲-۳۹): انکدر با تقدم ورودی 74147',

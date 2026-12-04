@@ -159,7 +159,7 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
               y={-device.height / 2 + 40}
               width={device.width - 80}
               height={device.height - 80}
-              fill="#1f2937"
+              fill="#3b070c"
               stroke={stroke}
               strokeWidth={22}
             />

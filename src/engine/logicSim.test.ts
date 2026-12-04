@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pinKey, stepSimulation } from './logicSim';
 import {
+  BCD_7SEG_ANODE_RED_SAMPLE,
+  BCD_7SEG_CATHODE_BLUE_SAMPLE,
   BINARY_COUNTER_LAB4_SAMPLE,
   COMPARATOR_7485_7486_SAMPLE,
   COUNTER_7408_PHOTO_SAMPLE,
@@ -435,4 +437,66 @@ test('RTL NPN Gates, 7404 LED VOH, 7400 TTL vs 4011 CMOS meters, and TTL open-in
   ttlSnap = stepSimulation(ttlOpenComps, ttlOpenWires, [], [], ttlSnap, 50);
   assert.equal(ttlSnap.pinLevels[pinKey('p1', 'IN')], 1, '7400 with A=0 and B=open must output 1');
 });
+
+const EXPECTED_7SEG: Record<number, number[]> = {
+  0: [1, 1, 1, 1, 1, 1, 0],
+  1: [0, 1, 1, 0, 0, 0, 0],
+  2: [1, 1, 0, 1, 1, 0, 1],
+  3: [1, 1, 1, 1, 0, 0, 1],
+  4: [0, 1, 1, 0, 0, 1, 1],
+  5: [1, 0, 1, 1, 0, 1, 1],
+  6: [1, 0, 1, 1, 1, 1, 1],
+  7: [1, 1, 1, 0, 0, 0, 0],
+  8: [1, 1, 1, 1, 1, 1, 1],
+  9: [1, 1, 1, 1, 0, 1, 1],
+};
+
+test('BCD to 7-Segment Decoder (Common Cathode Blue) decodes digits 0..9 accurately', () => {
+  const proj = cloneProject(BCD_7SEG_CATHODE_BLUE_SAMPLE);
+  // Default input is 0001 -> digit 1, COM grounded (0)
+  let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 50);
+  assert.equal(snap.pinLevels[pinKey('b2b-ds1', 'COM')], 0);
+  assert.deepEqual(
+    ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((s) => snap.pinLevels[pinKey('b2b-ds1', s)]),
+    EXPECTED_7SEG[1]
+  );
+
+  for (let digit = 0; digit <= 9; digit++) {
+    proj.components.find((c) => c.id === 'b2b-a')!.state = { logicValue: ((digit >> 3) & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2b-b')!.state = { logicValue: ((digit >> 2) & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2b-c')!.state = { logicValue: ((digit >> 1) & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2b-d')!.state = { logicValue: (digit & 1) as 0 | 1 };
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+    assert.deepEqual(
+      ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((s) => snap.pinLevels[pinKey('b2b-ds1', s)]),
+      EXPECTED_7SEG[digit],
+      `Common Cathode segments for digit ${digit}`
+    );
+  }
+});
+
+test('BCD to 7-Segment Decoder (Common Anode Red) decodes digits 0..9 with active-low outputs', () => {
+  const proj = cloneProject(BCD_7SEG_ANODE_RED_SAMPLE);
+  // Default input is 1000 -> digit 8, COM tied to +5V (1), all segments active-low (0)
+  let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 50);
+  assert.equal(snap.pinLevels[pinKey('b2a-ds1', 'COM')], 1);
+  assert.deepEqual(
+    ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((s) => snap.pinLevels[pinKey('b2a-ds1', s)]),
+    [0, 0, 0, 0, 0, 0, 0]
+  );
+
+  for (let digit = 0; digit <= 9; digit++) {
+    proj.components.find((c) => c.id === 'b2a-a')!.state = { logicValue: ((digit >> 3) & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2a-b')!.state = { logicValue: ((digit >> 2) & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2a-c')!.state = { logicValue: ((digit >> 1) & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2a-d')!.state = { logicValue: (digit & 1) as 0 | 1 };
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+    assert.deepEqual(
+      ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((s) => snap.pinLevels[pinKey('b2a-ds1', s)]),
+      EXPECTED_7SEG[digit].map((v) => (v === 1 ? 0 : 1)),
+      `Common Anode active-low segments for digit ${digit}`
+    );
+  }
+});
+
 

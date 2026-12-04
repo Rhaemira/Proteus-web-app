@@ -631,7 +631,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         case '7SEG_BCD': {
           const hw = def.width / 2 - 140;
           const hh = def.height / 2 - 120;
-          ctx.fillStyle = '#1f2937';
+          ctx.fillStyle = '#3b070c';
           ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
           ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
 
@@ -675,7 +675,12 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           }
 
           const onColor = def.color || '#22c55e';
-          const offColor = '#374151';
+          const offColor =
+            onColor === '#3b82f6'
+              ? '#1e1b4b'
+              : onColor === '#ef4444'
+              ? '#581111'
+              : '#163826';
           const drawSeg = (x1: number, y1: number, x2: number, y2: number, active: boolean) => {
             ctx.save();
             ctx.strokeStyle = active ? onColor : offColor;
@@ -1071,8 +1076,10 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           ctx.fillText(comp.value, comp.x + 115, comp.y + 38);
         }
       } else {
+        const isSevenSeg = def.shape === '7SEG' || def.shape === '7SEG_BCD';
+        const labelX = isSevenSeg ? comp.x - 65 : comp.x;
         ctx.font = 'bold 64px "JetBrains Mono", monospace';
-        ctx.textAlign = 'center';
+        ctx.textAlign = isSevenSeg ? 'right' : 'center';
         if (
           !comp.hideReference &&
           comp.reference &&
@@ -1082,7 +1089,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         ) {
           ctx.fillStyle = '#cc0000';
           ctx.textBaseline = 'bottom';
-          ctx.fillText(comp.reference, comp.x, bounds.minY - 25);
+          ctx.fillText(comp.reference, labelX, bounds.minY - 25);
         }
         if (!comp.hideValue && comp.value && def.shape !== 'LOGICSTATE' && def.shape !== 'GROUND') {
           ctx.fillStyle = '#000099';
@@ -1090,7 +1097,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           ctx.font = isTerminal ? 'bold 56px "JetBrains Mono", monospace' : '60px "JetBrains Mono", monospace';
           const valY =
             def.shape === 'POWER' ? bounds.minY - 10 : isTerminal ? comp.y + 4 : bounds.maxY + 25;
-          ctx.fillText(comp.value, comp.x, valY);
+          ctx.fillText(comp.value, labelX, valY);
         }
       }
 
