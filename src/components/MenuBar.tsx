@@ -12,6 +12,8 @@ import {
   HelpCircle,
   Layers,
   Maximize2,
+  Moon,
+  Palette,
   Pause,
   Play,
   Plus,
@@ -23,12 +25,15 @@ import {
   Search,
   SkipForward,
   Square,
+  Sun,
   Trash2,
   Undo2,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { GridStyle, SimulationStatus, ToolMode } from '../types/proteus';
+import { useTheme } from '../context/ThemeContext';
+import { ThemeSelectorPopover } from './ThemeSelectorPopover';
 
 interface MenuBarProps {
   projectTitle: string;
@@ -62,11 +67,13 @@ interface MenuBarProps {
   onTogglePanMode: () => void;
   onToggleZoomAreaMode: () => void;
   onCycleGrid: () => void;
+  onSetGridStyle?: (style: GridStyle) => void;
   onTogglePinLogic: () => void;
   onToggleWireLogicColor: () => void;
   onOpenPickDevices: () => void;
   onOpenDesignExplorer: () => void;
   onOpenDesignProps: () => void;
+  onOpenGraph?: () => void;
   onOpenShortcuts: () => void;
   onSimPlay: () => void;
   onSimStep: () => void;
@@ -115,18 +122,23 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   onTogglePanMode,
   onToggleZoomAreaMode,
   onCycleGrid,
+  onSetGridStyle,
   onTogglePinLogic,
   onToggleWireLogicColor,
   onOpenPickDevices,
   onOpenDesignExplorer,
   onOpenDesignProps,
+  onOpenGraph,
   onOpenShortcuts,
   onSimPlay,
   onSimStep,
   onSimPause,
   onSimStop,
 }) => {
+  const { theme, toggleLightDark } = useTheme();
+  const isDark = theme.mode === 'dark';
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [isThemePickerOpen, setIsThemePickerOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -175,6 +187,9 @@ export const MenuBar: React.FC<MenuBarProps> = ({
       { label: 'Show Pin Logic State Squares', checked: showPinLogic, onClick: onTogglePinLogic },
       { label: 'Show Wire Logic State Colors', checked: showWireLogicColor, onClick: onToggleWireLogicColor },
       { label: '', divider: true },
+      { label: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode', onClick: toggleLightDark },
+      { label: 'Choose Color Theme...', onClick: () => setIsThemePickerOpen(true) },
+      { label: '', divider: true },
       { label: 'Design Explorer (BOM & Netlist)...', shortcut: 'Ctrl+E', onClick: onOpenDesignExplorer },
     ],
     Tool: [
@@ -185,6 +200,17 @@ export const MenuBar: React.FC<MenuBarProps> = ({
       { label: 'Design Explorer (BOM & Netlist)...', shortcut: 'Ctrl+E', onClick: onOpenDesignExplorer },
       { label: 'Edit Design Properties...', onClick: onOpenDesignProps },
     ],
+    Graph: [
+      {
+        label: 'Digital / Logic Analyser View...',
+        onClick: () => (onOpenGraph ? onOpenGraph() : onOpenPickDevices()),
+      },
+      {
+        label: 'Reset Graph & Simulation State',
+        disabled: simStatus === 'stopped',
+        onClick: onSimStop,
+      },
+    ],
     Debug: [
       { label: 'Run Simulation', shortcut: 'F12', disabled: simStatus === 'running', onClick: onSimPlay },
       { label: 'Step Simulation', onClick: onSimStep },
@@ -193,6 +219,26 @@ export const MenuBar: React.FC<MenuBarProps> = ({
     ],
     Library: [
       { label: 'Pick Devices / Symbols...', shortcut: 'P', onClick: onOpenPickDevices },
+    ],
+    Template: [
+      {
+        label: 'Grid Style: Lines',
+        checked: gridStyle === 'lines',
+        onClick: () => (onSetGridStyle ? onSetGridStyle('lines') : onCycleGrid()),
+      },
+      {
+        label: 'Grid Style: Dots',
+        checked: gridStyle === 'dots',
+        onClick: () => (onSetGridStyle ? onSetGridStyle('dots') : onCycleGrid()),
+      },
+      {
+        label: 'Grid Style: Off',
+        checked: gridStyle === 'none',
+        onClick: () => (onSetGridStyle ? onSetGridStyle('none') : onCycleGrid()),
+      },
+      { label: '', divider: true },
+      { label: 'Sheet & UI Themes...', onClick: () => setIsThemePickerOpen(true) },
+      { label: 'Set Design & Sheet Properties...', onClick: onOpenDesignProps },
     ],
     System: [
       { label: 'Show Pin Logic Indicators', checked: showPinLogic, onClick: onTogglePinLogic },
@@ -204,35 +250,42 @@ export const MenuBar: React.FC<MenuBarProps> = ({
     ],
   };
 
+  const primaryIcon = isDark ? 'text-sky-400' : 'text-[#1e3a8a]';
+  const neutralIcon = 'text-[var(--p-text)]';
+  const mutedIcon = 'text-[var(--p-text-muted)]';
+
   return (
-    <header ref={menuContainerRef} className="shrink-0 bg-[#eceef2] border-b border-[#9da3ae] select-none z-30">
-      {/* Row 1: Classic Proteus 8 Menu Bar */}
-      <div className="flex items-center justify-between px-1.5 py-0.5 bg-[#f2f3f5] border-b border-[#c9cdd6] text-[11px]">
+    <header ref={menuContainerRef} className="shrink-0 bg-[var(--p-chrome)] border-b border-[var(--p-border)] select-none z-30">
+      {/* Row 1: Classic Proteus 8 Menu Bar + Theme Switcher & Samples */}
+      <div className="flex items-center justify-between px-1.5 py-0.5 bg-[var(--p-chrome-alt)] border-b border-[var(--p-border-soft)] text-[11px]">
         <div className="flex items-center">
           {Object.keys(menus).map((menuName) => (
             <div key={menuName} className="relative">
               <button
                 type="button"
-                onClick={() => setOpenMenu(openMenu === menuName ? null : menuName)}
+                onClick={() => {
+                  setIsThemePickerOpen(false);
+                  setOpenMenu(openMenu === menuName ? null : menuName);
+                }}
                 onMouseEnter={() => {
                   if (openMenu) setOpenMenu(menuName);
                 }}
-                className={`px-2 py-0.5 rounded-xs text-[#1f2937] whitespace-nowrap ${
+                className={`px-2 py-0.5 rounded-xs text-[var(--p-text)] whitespace-nowrap ${
                   openMenu === menuName
-                    ? 'bg-[#c5daf7] border border-[#4a7ec7]'
-                    : 'border border-transparent hover:bg-[#dce7f7] hover:border-[#7ea6dc]'
+                    ? 'bg-[var(--p-accent-soft)] border border-[var(--p-accent-border)]'
+                    : 'border border-transparent hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)]'
                 }`}
               >
                 {menuName}
               </button>
               {openMenu === menuName && (
                 <div
-                  className="absolute left-0 top-full mt-0.5 min-w-[238px] bg-[#f8f9fa] border border-[#8c929d] shadow-lg py-1 z-50"
+                  className="absolute left-0 top-full mt-0.5 min-w-[244px] bg-[var(--p-chrome)] border border-[var(--p-border)] proteus-dialog-shadow py-1 z-50"
                   role="menu"
                 >
                   {menus[menuName].map((item, idx) =>
                     item.divider ? (
-                      <div key={`div-${idx}`} className="my-1 border-t border-[#d1d5db]" />
+                      <div key={`div-${idx}`} className="my-1 border-t border-[var(--p-border-soft)]" />
                     ) : (
                       <button
                         key={item.label}
@@ -244,8 +297,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                         }}
                         className={`w-full px-3 py-1 text-left text-[11px] flex items-center justify-between gap-4 ${
                           item.disabled
-                            ? 'text-[#9ca3af] cursor-not-allowed'
-                            : 'text-[#111827] hover:bg-[#2563eb] hover:text-white'
+                            ? 'text-[var(--p-text-muted)] opacity-50 cursor-not-allowed'
+                            : 'text-[var(--p-text)] hover:bg-[var(--p-accent)] hover:text-white'
                         }`}
                         role="menuitem"
                       >
@@ -269,24 +322,81 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           ))}
         </div>
 
-        <div className="flex items-center gap-2 pr-1">
-          <span className="text-[11px] font-semibold text-[#334155] hidden sm:inline whitespace-nowrap">
+        <div className="flex items-center gap-1.5 pr-1">
+          <span className="text-[11px] font-semibold text-[var(--p-text-muted)] hidden lg:inline whitespace-nowrap mr-1">
             {projectTitle} — Proteus 8 Professional
           </span>
+
+          {/* Quick Light / Dark Mode Toggle */}
+          <button
+            type="button"
+            onClick={toggleLightDark}
+            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            className="px-2 py-0.5 text-[11px] font-medium bg-[var(--p-panel)] border border-[var(--p-border)] rounded-xs text-[var(--p-text)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] whitespace-nowrap flex items-center gap-1"
+          >
+            {isDark ? (
+              <>
+                <Sun className="w-3 h-3 text-amber-400" />
+                <span className="hidden sm:inline">Light</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-3 h-3 text-[#1d4ed8]" />
+                <span className="hidden sm:inline">Dark</span>
+              </>
+            )}
+          </button>
+
+          {/* Theme Selector Button + Popover */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setOpenMenu(null);
+                setIsThemePickerOpen((o) => !o);
+              }}
+              title="Choose Schematic & UI Theme"
+              aria-label={`Themes (${theme.shortName})`}
+              aria-expanded={isThemePickerOpen}
+              className={`px-2 py-0.5 text-[11px] font-medium border rounded-xs whitespace-nowrap flex items-center gap-1.5 ${
+                isThemePickerOpen
+                  ? 'bg-[var(--p-accent-soft)] border-[var(--p-accent-border)] text-[var(--p-text)]'
+                  : 'bg-[var(--p-panel)] border-[var(--p-border)] text-[var(--p-text)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)]'
+              }`}
+            >
+              <span
+                className="w-2.5 h-2.5 rounded-full border shrink-0"
+                style={{
+                  backgroundColor: theme.swatch.sheet,
+                  borderColor: theme.swatch.icStroke,
+                }}
+                aria-hidden="true"
+              />
+              <Palette className={`w-3 h-3 ${isDark ? 'text-sky-400' : 'text-[#1d4ed8]'}`} />
+              <span className="hidden md:inline">{theme.shortName}</span>
+              <ChevronDown className="w-3 h-3 text-[var(--p-text-muted)]" />
+            </button>
+            <ThemeSelectorPopover
+              isOpen={isThemePickerOpen}
+              onClose={() => setIsThemePickerOpen(false)}
+            />
+          </div>
+
           <button
             type="button"
             onClick={onOpenSamples}
-            className="px-2 py-0.5 text-[11px] font-medium bg-[#ffffff] border border-[#9da3ae] rounded-xs text-[#1e293b] hover:bg-[#e0ebff] hover:border-[#4a7ec7] whitespace-nowrap flex items-center gap-1"
+            className="px-2 py-0.5 text-[11px] font-medium bg-[var(--p-panel)] border border-[var(--p-border)] rounded-xs text-[var(--p-text)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] whitespace-nowrap flex items-center gap-1"
           >
-            <FolderOpen className="w-3 h-3 text-[#1d4ed8]" />
+            <FolderOpen className={`w-3 h-3 ${isDark ? 'text-sky-400' : 'text-[#1d4ed8]'}`} />
             Samples
-            <ChevronDown className="w-3 h-3 text-[#64748b]" />
+            <ChevronDown className="w-3 h-3 text-[var(--p-text-muted)]" />
           </button>
         </div>
       </div>
 
       {/* Row 2: Proteus Main Schematic Icon Toolbar */}
-      <div className="flex items-center flex-wrap gap-0.5 px-1.5 py-1 bg-[#eceef2] border-b border-[#b7bcc6]">
+      <div className="flex items-center flex-wrap gap-0.5 px-1.5 py-1 bg-[var(--p-chrome)] border-b border-[var(--p-border)]">
         {/* File group */}
         <button
           type="button"
@@ -295,7 +405,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="New Project"
           className="proteus-tool-btn p-1 rounded-xs"
         >
-          <FilePlus2 className="w-4 h-4 text-[#1e3a8a]" />
+          <FilePlus2 className={`w-4 h-4 ${primaryIcon}`} />
         </button>
         <button
           type="button"
@@ -304,7 +414,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Open Project File"
           className="proteus-tool-btn p-1 rounded-xs"
         >
-          <FolderOpen className="w-4 h-4 text-[#b45309]" />
+          <FolderOpen className={`w-4 h-4 ${isDark ? 'text-amber-400' : 'text-[#b45309]'}`} />
         </button>
         <button
           type="button"
@@ -313,7 +423,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Save Project"
           className="proteus-tool-btn p-1 rounded-xs"
         >
-          <Save className="w-4 h-4 text-[#1d4ed8]" />
+          <Save className={`w-4 h-4 ${isDark ? 'text-sky-400' : 'text-[#1d4ed8]'}`} />
         </button>
         <button
           type="button"
@@ -322,10 +432,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Export Schematic PNG"
           className="proteus-tool-btn p-1 rounded-xs"
         >
-          <Download className="w-4 h-4 text-[#0f766e]" />
+          <Download className={`w-4 h-4 ${isDark ? 'text-teal-400' : 'text-[#0f766e]'}`} />
         </button>
 
-        <div className="h-5 w-px bg-[#b8bec8] mx-1" aria-hidden="true" />
+        <div className="h-5 w-px bg-[var(--p-border)] mx-1" aria-hidden="true" />
 
         {/* Edit group */}
         <button
@@ -336,7 +446,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Undo"
           className="proteus-tool-btn p-1 rounded-xs disabled:opacity-35"
         >
-          <Undo2 className="w-4 h-4 text-[#1f2937]" />
+          <Undo2 className={`w-4 h-4 ${neutralIcon}`} />
         </button>
         <button
           type="button"
@@ -346,7 +456,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Redo"
           className="proteus-tool-btn p-1 rounded-xs disabled:opacity-35"
         >
-          <Redo2 className="w-4 h-4 text-[#1f2937]" />
+          <Redo2 className={`w-4 h-4 ${neutralIcon}`} />
         </button>
         <button
           type="button"
@@ -356,7 +466,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Duplicate Selected"
           className="proteus-tool-btn p-1 rounded-xs disabled:opacity-35"
         >
-          <Copy className="w-4 h-4 text-[#1f2937]" />
+          <Copy className={`w-4 h-4 ${neutralIcon}`} />
         </button>
         <button
           type="button"
@@ -366,10 +476,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Delete Selected"
           className="proteus-tool-btn p-1 rounded-xs disabled:opacity-35"
         >
-          <Trash2 className="w-4 h-4 text-[#b91c1c]" />
+          <Trash2 className={`w-4 h-4 ${isDark ? 'text-rose-400' : 'text-[#b91c1c]'}`} />
         </button>
 
-        <div className="h-5 w-px bg-[#b8bec8] mx-1" aria-hidden="true" />
+        <div className="h-5 w-px bg-[var(--p-border)] mx-1" aria-hidden="true" />
 
         {/* View / Zoom / Pan / Grid group */}
         <button
@@ -379,7 +489,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Toggle Grid"
           className={`proteus-tool-btn p-1 rounded-xs ${gridStyle !== 'none' ? 'active' : ''}`}
         >
-          <Grid3X3 className="w-4 h-4 text-[#334155]" />
+          <Grid3X3 className={`w-4 h-4 ${mutedIcon}`} />
         </button>
         <button
           type="button"
@@ -388,7 +498,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Pan Sheet"
           className={`proteus-tool-btn p-1 rounded-xs ${activeMode === 'pan' ? 'active' : ''}`}
         >
-          <Hand className="w-4 h-4 text-[#1e3a8a]" />
+          <Hand className={`w-4 h-4 ${primaryIcon}`} />
         </button>
         <button
           type="button"
@@ -397,7 +507,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Center Sheet"
           className="proteus-tool-btn p-1 rounded-xs"
         >
-          <Crosshair className="w-4 h-4 text-[#1e3a8a]" />
+          <Crosshair className={`w-4 h-4 ${primaryIcon}`} />
         </button>
         <button
           type="button"
@@ -406,7 +516,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Zoom In"
           className="proteus-tool-btn p-1 rounded-xs"
         >
-          <ZoomIn className="w-4 h-4 text-[#1e3a8a]" />
+          <ZoomIn className={`w-4 h-4 ${primaryIcon}`} />
         </button>
         <button
           type="button"
@@ -415,7 +525,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Zoom Out"
           className="proteus-tool-btn p-1 rounded-xs"
         >
-          <ZoomOut className="w-4 h-4 text-[#1e3a8a]" />
+          <ZoomOut className={`w-4 h-4 ${primaryIcon}`} />
         </button>
         <button
           type="button"
@@ -424,7 +534,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Zoom to Entire Sheet"
           className="proteus-tool-btn p-1 rounded-xs"
         >
-          <Maximize2 className="w-4 h-4 text-[#1e3a8a]" />
+          <Maximize2 className={`w-4 h-4 ${primaryIcon}`} />
         </button>
         <button
           type="button"
@@ -433,10 +543,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Zoom to Area"
           className={`proteus-tool-btn p-1 rounded-xs ${activeMode === 'zoom_area' ? 'active' : ''}`}
         >
-          <ScanSearch className="w-4 h-4 text-[#1e3a8a]" />
+          <ScanSearch className={`w-4 h-4 ${primaryIcon}`} />
         </button>
 
-        <div className="h-5 w-px bg-[#b8bec8] mx-1" aria-hidden="true" />
+        <div className="h-5 w-px bg-[var(--p-border)] mx-1" aria-hidden="true" />
 
         {/* Component Tools */}
         <button
@@ -444,10 +554,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           onClick={onOpenPickDevices}
           title="Pick Devices from Library (P)"
           aria-label="Pick Devices"
-          className="proteus-tool-btn px-2 py-1 rounded-xs flex items-center gap-1 text-[11px] font-medium text-[#1e293b]"
+          className="proteus-tool-btn px-2 py-1 rounded-xs flex items-center gap-1 text-[11px] font-medium text-[var(--p-text)]"
         >
-          <Search className="w-3.5 h-3.5 text-[#1d4ed8]" />
-          <Plus className="w-3 h-3 text-[#15803d] -ml-1" />
+          <Search className={`w-3.5 h-3.5 ${isDark ? 'text-sky-400' : 'text-[#1d4ed8]'}`} />
+          <Plus className={`w-3 h-3 -ml-1 ${isDark ? 'text-emerald-400' : 'text-[#15803d]'}`} />
           <span className="whitespace-nowrap">Pick Devices</span>
         </button>
         <button
@@ -455,9 +565,9 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           onClick={onOpenDesignExplorer}
           title="Design Explorer — Bill of Materials & Netlist (Ctrl+E)"
           aria-label="Design Explorer"
-          className="proteus-tool-btn px-2 py-1 rounded-xs flex items-center gap-1 text-[11px] font-medium text-[#1e293b]"
+          className="proteus-tool-btn px-2 py-1 rounded-xs flex items-center gap-1 text-[11px] font-medium text-[var(--p-text)]"
         >
-          <Layers className="w-3.5 h-3.5 text-[#0f766e]" />
+          <Layers className={`w-3.5 h-3.5 ${isDark ? 'text-teal-400' : 'text-[#0f766e]'}`} />
           <span className="whitespace-nowrap">Explorer</span>
         </button>
         <button
@@ -467,7 +577,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Rotate Clockwise"
           className="proteus-tool-btn p-1 rounded-xs"
         >
-          <RotateCw className="w-4 h-4 text-[#334155]" />
+          <RotateCw className={`w-4 h-4 ${mutedIcon}`} />
         </button>
         <button
           type="button"
@@ -476,10 +586,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Rotate Anti-Clockwise"
           className="proteus-tool-btn p-1 rounded-xs"
         >
-          <RotateCcw className="w-4 h-4 text-[#334155]" />
+          <RotateCcw className={`w-4 h-4 ${mutedIcon}`} />
         </button>
 
-        <div className="h-5 w-px bg-[#b8bec8] mx-1" aria-hidden="true" />
+        <div className="h-5 w-px bg-[var(--p-border)] mx-1" aria-hidden="true" />
 
         {/* Logic Display Toggles */}
         <button
@@ -488,7 +598,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           title="Toggle Pin Logic State Squares (Red=1, Blue=0)"
           aria-label="Toggle Pin Logic Squares"
           className={`proteus-tool-btn px-1.5 py-0.5 rounded-xs text-[10px] font-semibold whitespace-nowrap flex items-center gap-1 ${
-            showPinLogic ? 'active text-[#1e3a8a]' : 'text-[#475569]'
+            showPinLogic ? 'active text-[var(--p-text)]' : 'text-[var(--p-text-muted)]'
           }`}
         >
           <span className="inline-block w-2 h-2 bg-[#dc2626]" aria-hidden="true" />
@@ -501,13 +611,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           title="Toggle Animated Wire Logic Colors"
           aria-label="Toggle Wire Logic Colors"
           className={`proteus-tool-btn px-1.5 py-0.5 rounded-xs text-[10px] font-semibold whitespace-nowrap ${
-            showWireLogicColor ? 'active text-[#1e3a8a]' : 'text-[#475569]'
+            showWireLogicColor ? 'active text-[var(--p-text)]' : 'text-[var(--p-text-muted)]'
           }`}
         >
           Wire Color
         </button>
 
-        <div className="h-5 w-px bg-[#b8bec8] mx-1" aria-hidden="true" />
+        <div className="h-5 w-px bg-[var(--p-border)] mx-1" aria-hidden="true" />
 
         {/* Top quick sim mirror for convenience */}
         <div className="flex items-center gap-0.5" aria-label="Simulation Quick Controls">
@@ -519,7 +629,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             aria-label="Run Simulation Toolbar"
             className={`proteus-tool-btn p-1 rounded-xs ${simStatus === 'running' ? 'active' : ''}`}
           >
-            <Play className="w-3.5 h-3.5 text-[#15803d] fill-[#15803d]" />
+            <Play className={`w-3.5 h-3.5 ${isDark ? 'text-emerald-400 fill-emerald-400' : 'text-[#15803d] fill-[#15803d]'}`} />
           </button>
           <button
             type="button"
@@ -528,7 +638,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             aria-label="Step Simulation Toolbar"
             className="proteus-tool-btn p-1 rounded-xs"
           >
-            <SkipForward className="w-3.5 h-3.5 text-[#1d4ed8]" />
+            <SkipForward className={`w-3.5 h-3.5 ${isDark ? 'text-sky-400' : 'text-[#1d4ed8]'}`} />
           </button>
           <button
             type="button"
@@ -538,7 +648,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             aria-label="Pause Simulation Toolbar"
             className={`proteus-tool-btn p-1 rounded-xs disabled:opacity-35 ${simStatus === 'paused' ? 'active' : ''}`}
           >
-            <Pause className="w-3.5 h-3.5 text-[#b45309]" />
+            <Pause className={`w-3.5 h-3.5 ${isDark ? 'text-amber-400' : 'text-[#b45309]'}`} />
           </button>
           <button
             type="button"
@@ -548,7 +658,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             aria-label="Stop Simulation Toolbar"
             className="proteus-tool-btn p-1 rounded-xs disabled:opacity-35"
           >
-            <Square className="w-3.5 h-3.5 text-[#b91c1c] fill-[#b91c1c]" />
+            <Square className={`w-3.5 h-3.5 ${isDark ? 'text-rose-400 fill-rose-400' : 'text-[#b91c1c] fill-[#b91c1c]'}`} />
           </button>
         </div>
 
@@ -559,23 +669,23 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           aria-label="Help and Shortcuts"
           className="proteus-tool-btn p-1 rounded-xs ml-auto"
         >
-          <HelpCircle className="w-4 h-4 text-[#1d4ed8]" />
+          <HelpCircle className={`w-4 h-4 ${isDark ? 'text-sky-400' : 'text-[#1d4ed8]'}`} />
         </button>
       </div>
 
       {/* Row 3: Classic Proteus 8 MDI Document Tabs right above workspace */}
-      <div className="flex items-end justify-between px-2 pt-1 bg-[#d8dce4]">
+      <div className="flex items-end justify-between px-2 pt-1 bg-[var(--p-chrome-deep)]">
         <nav className="flex items-end gap-0.5" aria-label="Workspace Tabs">
           <button
             type="button"
             onClick={() => onTabChange('schematic')}
             className={`px-3 py-1 text-[11px] font-medium border border-b-0 rounded-t-xs whitespace-nowrap transition-colors flex items-center gap-1.5 ${
               activeTab === 'schematic'
-                ? 'bg-[#f8f9fb] text-[#0f172a] border-[#9da3ae] relative top-[1px] pb-[5px]'
-                : 'bg-[#cfd4de] text-[#334155] border-[#adb4c0] hover:bg-[#e2e5ec]'
+                ? 'bg-[var(--p-panel)] text-[var(--p-text)] border-[var(--p-border)] relative top-[1px] pb-[5px]'
+                : 'bg-[var(--p-tab-inactive)] text-[var(--p-text-muted)] border-[var(--p-border)] hover:bg-[var(--p-accent-hover)]'
             }`}
           >
-            <span className="inline-block w-2.5 h-2.5 border border-[#1d4ed8] bg-[#dbeafe]" aria-hidden="true" />
+            <span className="inline-block w-2.5 h-2.5 border border-[var(--p-accent)] bg-[var(--p-accent-soft)]" aria-hidden="true" />
             Schematic Capture
           </button>
           <button
@@ -583,17 +693,17 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             onClick={() => onTabChange('homepage')}
             className={`px-3 py-1 text-[11px] font-medium border border-b-0 rounded-t-xs whitespace-nowrap transition-colors ${
               activeTab === 'homepage'
-                ? 'bg-white text-[#0f172a] border-[#9da3ae] relative top-[1px] pb-[5px]'
-                : 'bg-[#cfd4de] text-[#334155] border-[#adb4c0] hover:bg-[#e2e5ec]'
+                ? 'bg-[var(--p-panel)] text-[var(--p-text)] border-[var(--p-border)] relative top-[1px] pb-[5px]'
+                : 'bg-[var(--p-tab-inactive)] text-[var(--p-text-muted)] border-[var(--p-border)] hover:bg-[var(--p-accent-hover)]'
             }`}
           >
             Homepage
           </button>
         </nav>
 
-        <div className="flex items-center gap-1.5 pb-1 pr-1 text-[10px] font-mono-tabular text-[#475569]">
+        <div className="flex items-center gap-1.5 pb-1 pr-1 text-[10px] font-mono-tabular text-[var(--p-text-muted)]">
           <span
-            className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-xs bg-[#1e3a8a] text-white text-[9px] font-bold"
+            className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-xs bg-[var(--p-accent)] text-white text-[9px] font-bold"
             aria-hidden="true"
           >
             P8

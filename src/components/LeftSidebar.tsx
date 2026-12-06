@@ -4,6 +4,7 @@ import { DEVICE_MAP } from '../data/deviceLibrary';
 import { PlacedComponent, Rotation, ToolMode, Wire } from '../types/proteus';
 import { getComponentBounds, SHEET_HALF_H, SHEET_HALF_W } from '../utils/geometry';
 import { DeviceSymbolSvg } from './DeviceSymbolSvg';
+import { useTheme } from '../context/ThemeContext';
 
 interface LeftSidebarProps {
   activeMode: ToolMode;
@@ -44,6 +45,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onPanTo,
   onZoomStepAtCenter,
 }) => {
+  const { theme } = useTheme();
   const overviewRef = useRef<HTMLCanvasElement>(null);
   const overviewWheelRef = useRef<(e: WheelEvent) => void>(() => {});
   overviewWheelRef.current = (e: WheelEvent) => {
@@ -132,7 +134,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     ctx.scale(dpr, dpr);
 
     // Classic Proteus Overview surround
-    ctx.fillStyle = '#d4d6dc';
+    ctx.fillStyle = theme.canvas.overviewSurround;
     ctx.fillRect(0, 0, cssW, cssH);
 
     const { mapScale, drawW, drawH, offX, offY } = getOverviewLayout(cssW, cssH);
@@ -141,21 +143,21 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       y: offY + (wy + SHEET_HALF_H) * mapScale,
     });
 
-    // Warm ISIS sheet background inside Overview Window
-    ctx.fillStyle = '#e8e7d6';
+    // Schematic sheet background inside Overview Window
+    ctx.fillStyle = theme.canvas.sheetBg;
     ctx.fillRect(offX, offY, drawW, drawH);
 
     // Subtle origin horizontal line like Proteus 8
     const origY = worldToMini(0, 0).y;
-    ctx.strokeStyle = 'rgba(37, 99, 235, 0.28)';
+    ctx.strokeStyle = theme.canvas.originLine;
     ctx.lineWidth = 0.75;
     ctx.beginPath();
     ctx.moveTo(offX, origY);
     ctx.lineTo(offX + drawW, origY);
     ctx.stroke();
 
-    // Sheet blue border + miniature title block
-    ctx.strokeStyle = '#000090';
+    // Sheet border + miniature title block
+    ctx.strokeStyle = theme.canvas.frameColor;
     ctx.lineWidth = 1;
     ctx.strokeRect(offX + 0.5, offY + 0.5, drawW - 1, drawH - 1);
     const tbW = 2400 * mapScale;
@@ -163,7 +165,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     ctx.strokeRect(offX + drawW - tbW - 2, offY + drawH - tbH - 2, tbW, tbH);
 
     // Wires
-    ctx.strokeStyle = '#007000';
+    ctx.strokeStyle = theme.canvas.wireDefault;
     ctx.lineWidth = 1;
     for (const wire of wires) {
       if (wire.points.length < 2) continue;
@@ -183,8 +185,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       const p2 = worldToMini(b.maxX, b.maxY);
       const bw = Math.max(2.5, p2.x - p1.x);
       const bh = Math.max(2.5, p2.y - p1.y);
-      ctx.fillStyle = '#ffffc0';
-      ctx.strokeStyle = '#800000';
+      ctx.fillStyle = theme.canvas.compFill;
+      ctx.strokeStyle = theme.canvas.compStroke;
       ctx.lineWidth = 0.85;
       ctx.fillRect(p1.x, p1.y, bw, bh);
       ctx.strokeRect(p1.x, p1.y, bw, bh);
@@ -206,16 +208,16 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       const rh = ry2 - ry;
 
       if (rw > 2 && rh > 2) {
-        ctx.fillStyle = 'rgba(0, 180, 0, 0.06)';
+        ctx.fillStyle = theme.canvas.overviewViewportFill;
         ctx.fillRect(rx, ry, rw, rh);
-        ctx.strokeStyle = '#00b400';
+        ctx.strokeStyle = theme.canvas.overviewViewport;
         ctx.lineWidth = 1.6;
         ctx.strokeRect(rx, ry, rw, rh);
       }
     }
 
     ctx.restore();
-  }, [components, wires, viewport]);
+  }, [components, theme, viewport, wires]);
 
   const clientToWorld = (clientX: number, clientY: number) => {
     const canvas = overviewRef.current;
@@ -266,11 +268,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   return (
     <aside
       aria-label="Overview and Object Selector"
-      className="w-[196px] shrink-0 bg-[#eceef2] border-r border-[#9da3ae] flex flex-col overflow-hidden z-10"
+      className="w-[196px] shrink-0 bg-[var(--p-chrome)] border-r border-[var(--p-border)] flex flex-col overflow-hidden z-10"
     >
-      {/* Authentic Proteus 8 Sunken Overview Window (no bloated title bar) */}
-      <div className="p-1 border-b border-[#b8bec8] bg-[#e4e6eb]">
-        <div className="border border-[#8c929d] bg-[#e8e7d6] shadow-[inset_1px_1px_2px_rgba(0,0,0,0.12)]">
+      {/* Authentic Proteus 8 Sunken Overview Window */}
+      <div className="p-1 border-b border-[var(--p-border)] bg-[var(--p-chrome-alt)]">
+        <div
+          className="border border-[var(--p-border)] shadow-[inset_1px_1px_2px_rgba(0,0,0,0.18)]"
+          style={{ backgroundColor: theme.canvas.sheetBg }}
+        >
           <canvas
             ref={overviewRef}
             onPointerDown={handleOverviewPointerDown}
@@ -285,15 +290,15 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         </div>
       </div>
 
-      {/* Authentic Proteus [P] [L] DEVICES Bar (P/L buttons on left like Proteus 8) */}
-      <div className="px-1.5 py-1 flex items-center gap-1.5 border-b border-[#b8bec8] bg-[#e4e6eb]">
+      {/* Authentic Proteus [P] [L] DEVICES Bar */}
+      <div className="px-1.5 py-1 flex items-center gap-1.5 border-b border-[var(--p-border)] bg-[var(--p-chrome-alt)]">
         <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={onOpenPickDevices}
             title="Pick Devices from Library (P)"
             aria-label="Pick Devices P"
-            className="w-5 h-5 bg-[#f8fafc] border border-[#8c929d] hover:bg-[#dce7f7] hover:border-[#4a7ec7] text-[10px] font-bold text-[#1e3a8a] flex items-center justify-center rounded-xs"
+            className="w-5 h-5 bg-[var(--p-panel)] border border-[var(--p-border)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] text-[10px] font-bold text-[var(--p-accent)] flex items-center justify-center rounded-xs"
           >
             P
           </button>
@@ -302,17 +307,17 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             onClick={onOpenPickDevices}
             title="Browse Component Libraries"
             aria-label="Browse Libraries L"
-            className="w-5 h-5 bg-[#f8fafc] border border-[#8c929d] hover:bg-[#dce7f7] hover:border-[#4a7ec7] text-[10px] font-bold text-[#334155] flex items-center justify-center rounded-xs"
+            className="w-5 h-5 bg-[var(--p-panel)] border border-[var(--p-border)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] text-[10px] font-bold text-[var(--p-text)] flex items-center justify-center rounded-xs"
           >
             L
           </button>
         </div>
-        <span className="text-[11px] font-bold text-[#1e293b] tracking-tight">{listTitle}</span>
+        <span className="text-[11px] font-bold text-[var(--p-text)] tracking-tight">{listTitle}</span>
       </div>
 
       {/* Object Selector List */}
       <div
-        className="flex-1 bg-white border-b border-[#9da3ae] overflow-y-auto p-0.5"
+        className="flex-1 bg-[var(--p-panel)] border-b border-[var(--p-border)] overflow-y-auto p-0.5"
         role="listbox"
         aria-label="Object Selector"
       >
@@ -329,12 +334,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               onClick={() => onSelectDeviceType(type)}
               className={`w-full text-left px-1.5 py-0.5 text-[11px] font-mono-tabular flex items-center justify-between border border-transparent ${
                 isSelected
-                  ? 'bg-[#0078d7] text-white font-semibold'
-                  : 'text-[#111827] hover:bg-[#e5eefb]'
+                  ? 'bg-[var(--p-accent)] text-white font-semibold'
+                  : 'text-[var(--p-text)] hover:bg-[var(--p-panel-hover)]'
               }`}
             >
               <span className="truncate">{def.name}</span>
-              <span className={`text-[9px] ml-1 shrink-0 ${isSelected ? 'text-blue-100' : 'text-[#64748b]'}`}>
+              <span className={`text-[9px] ml-1 shrink-0 ${isSelected ? 'text-white/80' : 'text-[var(--p-text-muted)]'}`}>
                 {def.library}
               </span>
             </button>
@@ -343,7 +348,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       </div>
 
       {/* Compact Active Symbol Preview Strip */}
-      <div className="h-[60px] bg-[#e8e7d6] border-b border-[#b8bec8] flex items-center justify-center px-2 relative">
+      <div
+        className="h-[60px] border-b border-[var(--p-border)] flex items-center justify-center px-2 relative"
+        style={{ backgroundColor: theme.canvas.sheetBg }}
+      >
         {activeDef ? (
           <>
             <div
@@ -355,57 +363,57 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             >
               <DeviceSymbolSvg device={activeDef} />
             </div>
-            <span className="absolute bottom-0.5 right-1 text-[9px] font-mono-tabular text-[#475569]">
+            <span className="absolute bottom-0.5 right-1 text-[9px] font-mono-tabular text-[var(--p-text-muted)]">
               {placementRotation}°{placementMirrorX ? ' MX' : ''}
               {placementMirrorY ? ' MY' : ''}
             </span>
           </>
         ) : (
-          <span className="text-[10px] text-[#64748b]">No device selected</span>
+          <span className="text-[10px] text-[var(--p-text-muted)]">No device selected</span>
         )}
       </div>
 
-      {/* Bottom Orientation Controls (matching Proteus 8 bottom-left icons) */}
-      <div className="px-1 py-1 bg-[#e4e6eb] flex items-center justify-between gap-1">
+      {/* Bottom Orientation Controls */}
+      <div className="px-1 py-1 bg-[var(--p-chrome-alt)] flex items-center justify-between gap-1">
         <button
           type="button"
           onClick={onRotateCW}
           title="Rotate Clockwise (+)"
           aria-label="Rotate Clockwise 90"
-          className="proteus-tool-btn flex-1 py-1 bg-[#f8fafc] border border-[#b8bec8] rounded-xs flex items-center justify-center"
+          className="proteus-tool-btn flex-1 py-1 bg-[var(--p-panel)] border border-[var(--p-border)] rounded-xs flex items-center justify-center text-[var(--p-accent)]"
         >
-          <RotateCw className="w-3.5 h-3.5 text-[#1e3a8a]" />
+          <RotateCw className="w-3.5 h-3.5" />
         </button>
         <button
           type="button"
           onClick={onRotateCCW}
           title="Rotate Anti-Clockwise (-)"
           aria-label="Rotate Anti-Clockwise 90"
-          className="proteus-tool-btn flex-1 py-1 bg-[#f8fafc] border border-[#b8bec8] rounded-xs flex items-center justify-center"
+          className="proteus-tool-btn flex-1 py-1 bg-[var(--p-panel)] border border-[var(--p-border)] rounded-xs flex items-center justify-center text-[var(--p-accent)]"
         >
-          <RotateCcw className="w-3.5 h-3.5 text-[#1e3a8a]" />
+          <RotateCcw className="w-3.5 h-3.5" />
         </button>
         <button
           type="button"
           onClick={onMirrorX}
           title="Mirror Horizontally (X)"
           aria-label="X-Mirror"
-          className={`proteus-tool-btn flex-1 py-1 bg-[#f8fafc] border border-[#b8bec8] rounded-xs flex items-center justify-center ${
+          className={`proteus-tool-btn flex-1 py-1 bg-[var(--p-panel)] border border-[var(--p-border)] rounded-xs flex items-center justify-center text-[var(--p-text)] ${
             placementMirrorX ? 'active' : ''
           }`}
         >
-          <FlipHorizontal2 className="w-3.5 h-3.5 text-[#334155]" />
+          <FlipHorizontal2 className="w-3.5 h-3.5" />
         </button>
         <button
           type="button"
           onClick={onMirrorY}
           title="Mirror Vertically (Y)"
           aria-label="Y-Mirror"
-          className={`proteus-tool-btn flex-1 py-1 bg-[#f8fafc] border border-[#b8bec8] rounded-xs flex items-center justify-center ${
+          className={`proteus-tool-btn flex-1 py-1 bg-[var(--p-panel)] border border-[var(--p-border)] rounded-xs flex items-center justify-center text-[var(--p-text)] ${
             placementMirrorY ? 'active' : ''
           }`}
         >
-          <FlipVertical2 className="w-3.5 h-3.5 text-[#334155]" />
+          <FlipVertical2 className="w-3.5 h-3.5" />
         </button>
       </div>
     </aside>

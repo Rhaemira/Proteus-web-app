@@ -1,5 +1,6 @@
 import React from 'react';
 import { DeviceDefinition } from '../types/proteus';
+import { useTheme } from '../context/ThemeContext';
 
 interface Props {
   device: DeviceDefinition;
@@ -7,13 +8,18 @@ interface Props {
 }
 
 /**
- * Renders a crisp authentic Proteus ISIS maroon-and-cream schematic symbol preview in SVG
+ * Renders a crisp authentic Proteus ISIS schematic symbol preview in SVG
  * for the Pick Devices dialog and Object Selector.
  */
 export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h-full' }) => {
-  const stroke = '#800000';
-  const fill = '#ffffc0';
-  const pinColor = '#800000';
+  const { theme } = useTheme();
+  const stroke = theme.canvas.compStroke;
+  const fill = theme.canvas.compFill;
+  const pinColor = theme.canvas.compStroke;
+  const bubbleFill = theme.canvas.pinBubbleFill;
+  const labelColor = theme.canvas.pinText;
+  const powerStroke = theme.canvas.powerStroke;
+  const pinDotColor = theme.canvas.wireDefault;
 
   const pad = 420;
   const maxExt = Math.max(device.width / 2, device.height / 2, 500) + pad;
@@ -34,7 +40,7 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
               strokeWidth={18}
             />
             {hasBubble && (
-              <circle cx={245} cy={0} r={45} fill="#ffffff" stroke={stroke} strokeWidth={18} />
+              <circle cx={245} cy={0} r={45} fill={bubbleFill} stroke={stroke} strokeWidth={18} />
             )}
             <line x1={bodyRight + (hasBubble ? 130 : 0)} y1={0} x2={400} y2={0} stroke={pinColor} strokeWidth={16} />
           </g>
@@ -63,7 +69,7 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
               />
             )}
             {hasBubble && (
-              <circle cx={245} cy={0} r={45} fill="#ffffff" stroke={stroke} strokeWidth={18} />
+              <circle cx={245} cy={0} r={45} fill={bubbleFill} stroke={stroke} strokeWidth={18} />
             )}
           </g>
         );
@@ -75,7 +81,7 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
           <g>
             <polygon points="-200,-150 180,0 -200,150" fill={fill} stroke={stroke} strokeWidth={18} />
             {hasBubble && (
-              <circle cx={225} cy={0} r={45} fill="#ffffff" stroke={stroke} strokeWidth={18} />
+              <circle cx={225} cy={0} r={45} fill={bubbleFill} stroke={stroke} strokeWidth={18} />
             )}
           </g>
         );
@@ -105,7 +111,7 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
         return (
           <g>
             <rect x={-140} y={-95} width={320} height={190} rx={45} fill={fill} stroke={stroke} strokeWidth={18} />
-            <text x={20} y={40} textAnchor="middle" fontSize={110} fontWeight="bold" fill="#000080" fontFamily="monospace">
+            <text x={20} y={40} textAnchor="middle" fontSize={110} fontWeight="bold" fill={labelColor} fontFamily="monospace">
               +5V
             </text>
           </g>
@@ -159,7 +165,7 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
               y={-device.height / 2 + 40}
               width={device.width - 80}
               height={device.height - 80}
-              fill="#3b070c"
+              fill={theme.canvas.sevenSegBody}
               stroke={stroke}
               strokeWidth={22}
             />
@@ -174,33 +180,30 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
           <g>
             <circle cx={0} cy={0} r={150} fill={fill} stroke={stroke} strokeWidth={18} />
             {device.type === 'GEN_DC' ? (
-              <text x={0} y={40} textAnchor="middle" fontSize={120} fontWeight="bold" fill="#000080" fontFamily="monospace">
+              <text x={0} y={40} textAnchor="middle" fontSize={120} fontWeight="bold" fill={labelColor} fontFamily="monospace">
                 DC
               </text>
             ) : device.type === 'GEN_DPATTERN' ? (
-              <text x={0} y={35} textAnchor="middle" fontSize={96} fontWeight="bold" fill="#000080" fontFamily="monospace">
+              <text x={0} y={35} textAnchor="middle" fontSize={96} fontWeight="bold" fill={labelColor} fontFamily="monospace">
                 101
               </text>
             ) : (
-              <polyline points="-90,40 -90,-40 0,-40 0,40 90,40 90,-40" fill="none" stroke="#000080" strokeWidth={18} />
+              <polyline points="-90,40 -90,-40 0,-40 0,40 90,40 90,-40" fill="none" stroke={labelColor} strokeWidth={18} />
             )}
           </g>
         );
       case 'POWER':
         return (
           <g>
-            <line x1={-120} y1={-60} x2={120} y2={-60} stroke="#000080" strokeWidth={24} />
-            <text x={0} y={-110} textAnchor="middle" fontSize={120} fontWeight="bold" fill="#000080" fontFamily="monospace">
-              +5V
-            </text>
+            <polygon points="-75,0 75,0 0,-120" fill={theme.canvas.powerFill} stroke={powerStroke} strokeWidth={20} strokeLinejoin="round" />
           </g>
         );
       case 'GROUND':
         return (
           <g>
-            <line x1={-130} y1={0} x2={130} y2={0} stroke="#000080" strokeWidth={22} />
-            <line x1={-85} y1={65} x2={85} y2={65} stroke="#000080" strokeWidth={22} />
-            <line x1={-40} y1={130} x2={40} y2={130} stroke="#000080" strokeWidth={22} />
+            <line x1={-130} y1={0} x2={130} y2={0} stroke={powerStroke} strokeWidth={22} />
+            <line x1={-85} y1={65} x2={85} y2={65} stroke={powerStroke} strokeWidth={22} />
+            <line x1={-40} y1={130} x2={40} y2={130} stroke={powerStroke} strokeWidth={22} />
           </g>
         );
       case 'TERMINAL_PORT':
@@ -224,8 +227,8 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
       case 'BUTTON':
         return (
           <g>
-            <circle cx={-120} cy={0} r={28} fill="#ffffff" stroke={stroke} strokeWidth={16} />
-            <circle cx={120} cy={0} r={28} fill="#ffffff" stroke={stroke} strokeWidth={16} />
+            <circle cx={-120} cy={0} r={28} fill={bubbleFill} stroke={stroke} strokeWidth={16} />
+            <circle cx={120} cy={0} r={28} fill={bubbleFill} stroke={stroke} strokeWidth={16} />
             <line x1={-100} y1={-10} x2={100} y2={-90} stroke={stroke} strokeWidth={20} />
           </g>
         );
@@ -263,7 +266,7 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
               stroke={stroke}
               strokeWidth={20}
             />
-            <text x={0} y={40} textAnchor="middle" fontSize={110} fontWeight="bold" fill="#000080" fontFamily="monospace">
+            <text x={0} y={40} textAnchor="middle" fontSize={110} fontWeight="bold" fill={labelColor} fontFamily="monospace">
               {device.name}
             </text>
           </g>
@@ -277,7 +280,7 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
       {device.pins.map((pin) => {
         if (device.shape === 'NPN') {
           return (
-            <circle key={pin.id} cx={pin.dx} cy={pin.dy} r={22} fill="none" stroke="#008000" strokeWidth={12} />
+            <circle key={pin.id} cx={pin.dx} cy={pin.dy} r={22} fill="none" stroke={pinDotColor} strokeWidth={12} />
           );
         }
         let x2 = pin.dx;
@@ -307,7 +310,7 @@ export const DeviceSymbolSvg: React.FC<Props> = ({ device, className = 'w-full h
         return (
           <g key={pin.id}>
             <line x1={pin.dx} y1={pin.dy} x2={x2} y2={y2} stroke={pinColor} strokeWidth={16} />
-            <circle cx={pin.dx} cy={pin.dy} r={22} fill="none" stroke="#008000" strokeWidth={12} />
+            <circle cx={pin.dx} cy={pin.dy} r={22} fill="none" stroke={pinDotColor} strokeWidth={12} />
           </g>
         );
       })}

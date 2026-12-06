@@ -82,24 +82,24 @@ export const EditComponentModal: React.FC<EditComponentModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-black/35 flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 bg-black/45 flex items-center justify-center z-50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-comp-title"
     >
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-[420px] bg-[#eceef2] border border-[#64748b] proteus-dialog-shadow flex flex-col text-[11px]"
+        className="w-full max-w-[420px] bg-[var(--p-chrome)] border border-[var(--p-border)] proteus-dialog-shadow flex flex-col text-[11px] text-[var(--p-text)]"
       >
-        <div className="px-3 py-1.5 bg-[#dfe2e8] border-b border-[#9da3ae] flex items-center justify-between">
-          <h2 id="edit-comp-title" className="text-[12px] font-semibold text-[#0f172a]">
+        <div className="px-3 py-1.5 bg-[var(--p-chrome-alt)] border-b border-[var(--p-border)] flex items-center justify-between">
+          <h2 id="edit-comp-title" className="text-[12px] font-semibold text-[var(--p-text)]">
             Edit Component — {def?.name ?? component.deviceType}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close Edit Component"
-            className="p-0.5 text-[#475569] hover:text-[#0f172a]"
+            className="p-0.5 text-[var(--p-text-muted)] hover:text-[var(--p-text)]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -107,7 +107,7 @@ export const EditComponentModal: React.FC<EditComponentModalProps> = ({
 
         <div className="p-3 space-y-2.5">
           <div className="grid grid-cols-3 items-center gap-2">
-            <label htmlFor="comp-ref" className="font-medium text-[#334155]">
+            <label htmlFor="comp-ref" className="font-medium text-[var(--p-text)]">
               Part Reference:
             </label>
             <input
@@ -115,12 +115,12 @@ export const EditComponentModal: React.FC<EditComponentModalProps> = ({
               type="text"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
-              className="col-span-2 px-2 py-1 bg-white border border-[#8c929d] font-mono-tabular focus:border-[#2563eb] focus:outline-none"
+              className="col-span-2 px-2 py-1 bg-[var(--p-panel)] border border-[var(--p-border)] text-[var(--p-text)] font-mono-tabular focus:border-[var(--p-accent-border)] focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-3 items-center gap-2">
-            <label htmlFor="comp-val" className="font-medium text-[#334155]">
+            <label htmlFor="comp-val" className="font-medium text-[var(--p-text)]">
               Part Value / Net:
             </label>
             <input
@@ -128,19 +128,19 @@ export const EditComponentModal: React.FC<EditComponentModalProps> = ({
               type="text"
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              className="col-span-2 px-2 py-1 bg-white border border-[#8c929d] font-mono-tabular focus:border-[#2563eb] focus:outline-none"
+              className="col-span-2 px-2 py-1 bg-[var(--p-panel)] border border-[var(--p-border)] text-[var(--p-text)] font-mono-tabular focus:border-[var(--p-accent-border)] focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-3 items-center gap-2">
-            <label htmlFor="comp-rot" className="font-medium text-[#334155]">
+            <label htmlFor="comp-rot" className="font-medium text-[var(--p-text)]">
               Orientation:
             </label>
             <select
               id="comp-rot"
               value={rotation}
               onChange={(e) => setRotation(Number(e.target.value) as Rotation)}
-              className="col-span-2 px-2 py-1 bg-white border border-[#8c929d] focus:border-[#2563eb] focus:outline-none"
+              className="col-span-2 px-2 py-1 bg-[var(--p-panel)] border border-[var(--p-border)] text-[var(--p-text)] focus:border-[var(--p-accent-border)] focus:outline-none"
             >
               <option value={0}>0° (Normal)</option>
               <option value={90}>90° Clockwise</option>
@@ -153,7 +153,7 @@ export const EditComponentModal: React.FC<EditComponentModalProps> = ({
             component.deviceType === 'GEN_DPULSE' ||
             component.deviceType === 'GEN_DPATTERN') && (
             <div className="grid grid-cols-3 items-center gap-2">
-              <label htmlFor="comp-freq" className="font-medium text-[#334155]">
+              <label htmlFor="comp-freq" className="font-medium text-[var(--p-text)]">
                 Frequency (Hz):
               </label>
               <input
@@ -164,14 +164,14 @@ export const EditComponentModal: React.FC<EditComponentModalProps> = ({
                 max="50"
                 value={frequencyHz}
                 onChange={(e) => setFrequencyHz(e.target.value)}
-                className="col-span-2 px-2 py-1 bg-white border border-[#8c929d] font-mono-tabular focus:border-[#2563eb] focus:outline-none"
+                className="col-span-2 px-2 py-1 bg-[var(--p-panel)] border border-[var(--p-border)] text-[var(--p-text)] font-mono-tabular focus:border-[var(--p-accent-border)] focus:outline-none"
               />
             </div>
           )}
 
           {component.deviceType === 'GEN_DPATTERN' && (
             <div className="grid grid-cols-3 items-center gap-2">
-              <label htmlFor="comp-pattern" className="font-medium text-[#334155]">
+              <label htmlFor="comp-pattern" className="font-medium text-[var(--p-text)]">
                 Bit Sequence:
               </label>
               <input
@@ -180,14 +180,14 @@ export const EditComponentModal: React.FC<EditComponentModalProps> = ({
                 value={patternBits}
                 onChange={(e) => setPatternBits(e.target.value.replace(/[^01]/g, ''))}
                 placeholder="10110010"
-                className="col-span-2 px-2 py-1 bg-white border border-[#8c929d] font-mono-tabular focus:border-[#2563eb] focus:outline-none"
+                className="col-span-2 px-2 py-1 bg-[var(--p-panel)] border border-[var(--p-border)] text-[var(--p-text)] font-mono-tabular focus:border-[var(--p-accent-border)] focus:outline-none"
               />
             </div>
           )}
 
           {(component.deviceType === 'LOGICSTATE' || component.deviceType === 'GEN_DC') && (
             <div className="grid grid-cols-3 items-center gap-2">
-              <span className="font-medium text-[#334155]">Initial Logic State:</span>
+              <span className="font-medium text-[var(--p-text)]">Initial Logic State:</span>
               <div className="col-span-2 flex items-center gap-3">
                 <label className="flex items-center gap-1 cursor-pointer">
                   <input
@@ -213,7 +213,7 @@ export const EditComponentModal: React.FC<EditComponentModalProps> = ({
 
           {component.deviceType === 'PATTERN_GENERATOR' && (
             <div className="grid grid-cols-3 items-center gap-2">
-              <label htmlFor="comp-pathex" className="font-medium text-[#334155]">
+              <label htmlFor="comp-pathex" className="font-medium text-[var(--p-text)]">
                 Output Byte (Hex):
               </label>
               <input
@@ -222,34 +222,34 @@ export const EditComponentModal: React.FC<EditComponentModalProps> = ({
                 maxLength={2}
                 value={patternHex}
                 onChange={(e) => setPatternHex(e.target.value.replace(/[^0-9a-fA-F]/g, '').toUpperCase())}
-                className="col-span-2 px-2 py-1 bg-white border border-[#8c929d] font-mono-tabular focus:border-[#2563eb] focus:outline-none"
+                className="col-span-2 px-2 py-1 bg-[var(--p-panel)] border border-[var(--p-border)] text-[var(--p-text)] font-mono-tabular focus:border-[var(--p-accent-border)] focus:outline-none"
               />
             </div>
           )}
 
-          <div className="pt-2 border-t border-[#cbd5e1] flex items-center gap-4">
-            <label className="flex items-center gap-1.5 cursor-pointer text-[#334155]">
+          <div className="pt-2 border-t border-[var(--p-border-soft)] flex items-center gap-4">
+            <label className="flex items-center gap-1.5 cursor-pointer text-[var(--p-text)]">
               <input type="checkbox" checked={hideRef} onChange={(e) => setHideRef(e.target.checked)} />
               Hidden Reference
             </label>
-            <label className="flex items-center gap-1.5 cursor-pointer text-[#334155]">
+            <label className="flex items-center gap-1.5 cursor-pointer text-[var(--p-text)]">
               <input type="checkbox" checked={hideVal} onChange={(e) => setHideVal(e.target.checked)} />
               Hidden Value
             </label>
           </div>
         </div>
 
-        <div className="px-3 py-2 bg-[#dfe2e8] border-t border-[#9da3ae] flex items-center justify-end gap-2">
+        <div className="px-3 py-2 bg-[var(--p-chrome-alt)] border-t border-[var(--p-border)] flex items-center justify-end gap-2">
           <button
             type="submit"
-            className="px-5 py-1 bg-[#f8fafc] border border-[#64748b] hover:bg-[#dce7f7] hover:border-[#2563eb] font-medium text-[#0f172a]"
+            className="px-5 py-1 bg-[var(--p-panel-subtle)] border border-[var(--p-border)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] font-medium text-[var(--p-text)]"
           >
             OK
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1 bg-[#f8fafc] border border-[#8c929d] hover:bg-[#e2e8f0] text-[#1e293b]"
+            className="px-4 py-1 bg-[var(--p-panel-subtle)] border border-[var(--p-border)] hover:bg-[var(--p-panel-hover)] text-[var(--p-text)]"
           >
             Cancel
           </button>

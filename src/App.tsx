@@ -55,8 +55,10 @@ const DEFAULT_PICKED_DEVICES = [
   '74147',
   '74153',
   '74155',
+  '4008',
   '4011',
   '4077',
+  '7447',
   '74LS00',
   '74LS02',
   '74LS04',
@@ -207,6 +209,7 @@ export default function App() {
   }, [project.components, project.wires, project.junctions, project.wireLabels, simStatus]);
 
   const handleSimPlay = useCallback(() => {
+    setSelectedIds([]);
     setSimStatus('running');
     setSimSnapshot((prev) =>
       prev ??
@@ -708,7 +711,7 @@ export default function App() {
   void buildOrthogonalPath;
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#d4d0c8] overflow-hidden">
+    <div className="h-screen w-screen flex flex-col bg-[var(--p-workspace)] text-[var(--p-text)] overflow-hidden">
       <input
         ref={fileInputRef}
         type="file"
@@ -775,11 +778,24 @@ export default function App() {
           setStatusMessage('Zoom to Area — drag a box around the region to zoom in');
         }}
         onCycleGrid={() => setGridStyle((s) => (s === 'lines' ? 'dots' : s === 'dots' ? 'none' : 'lines'))}
+        onSetGridStyle={(style) => setGridStyle(style)}
         onTogglePinLogic={() => setShowPinLogic((p) => !p)}
         onToggleWireLogicColor={() => setShowWireLogicColor((w) => !w)}
         onOpenPickDevices={() => setIsPickOpen(true)}
         onOpenDesignExplorer={() => setIsDesignExplorerOpen(true)}
         onOpenDesignProps={() => setIsDesignPropsOpen(true)}
+        onOpenGraph={() => {
+          const inst = project.components.find(
+            (c) => c.deviceType === 'LOGIC_ANALYSER' || c.deviceType === 'OSCILLOSCOPE'
+          );
+          if (inst) {
+            setOpenInstrumentIds((ids) => (ids.includes(inst.id) ? ids : [...ids, inst.id]));
+            setStatusMessage(`Opened ${inst.reference} trace view`);
+          } else {
+            handleModeChange('instrument');
+            setStatusMessage('Select Logic Analyser or Oscilloscope in left sidebar and place on sheet');
+          }
+        }}
         onOpenShortcuts={() => setIsShortcutsOpen(true)}
         onSimPlay={handleSimPlay}
         onSimStep={handleSimStep}
@@ -882,6 +898,8 @@ export default function App() {
         onStep={handleSimStep}
         onPause={handleSimPause}
         onStop={handleSimStop}
+        onSetZoom={(z) => setViewport((v) => ({ ...v, zoom: z }))}
+        onZoomFit={handleZoomFit}
       />
 
       {/* Modals */}
@@ -946,6 +964,7 @@ export default function App() {
 
       <SamplesModal
         isOpen={isSamplesOpen}
+        currentTitle={project.title}
         onClose={() => setIsSamplesOpen(false)}
         onLoadSample={handleLoadSample}
       />

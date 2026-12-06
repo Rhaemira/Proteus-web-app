@@ -251,6 +251,13 @@ const SEG_ACTIVE_HIGH_TABLE: Record<number, number[]> = {
   15: [0, 0, 0, 0, 0, 0, 0],
 };
 
+// Authentic SN7447A / Proteus 7447 table (6 omits top segment a, 9 omits bottom segment d)
+const SEG_7447_ACTIVE_HIGH_TABLE: Record<number, number[]> = {
+  ...SEG_ACTIVE_HIGH_TABLE,
+  6: [0, 0, 1, 1, 1, 1, 1],
+  9: [1, 1, 1, 0, 0, 1, 1],
+};
+
 function evalAnd(vals: (boolean | null)[]): LogicLevel {
   if (vals.some((v) => v === false)) return 0;
   if (vals.every((v) => v === true)) return 1;
@@ -653,7 +660,10 @@ export function stepSimulation(
             setOut(comp.id, 'RCO', count === 15 && ent !== 0 ? 1 : 0);
             break;
           }
-          case '74LS47': {
+          case '74LS47':
+          case '7447': {
+            const table =
+              comp.deviceType === '7447' ? SEG_7447_ACTIVE_HIGH_TABLE : SEG_ACTIVE_HIGH_TABLE;
             const lt = getIn('LT') === 'Z' ? 1 : getIn('LT');
             const bi = getIn('BI') === 'Z' ? 1 : getIn('BI');
             const rbi = getIn('RBI') === 'Z' ? 1 : getIn('RBI');
@@ -664,13 +674,13 @@ export function stepSimulation(
             const digit = bit0 | bit1 | bit2 | bit3;
             let activeHighSegs: number[];
             if (bi === 0) {
-              activeHighSegs = SEG_ACTIVE_HIGH_TABLE[15];
+              activeHighSegs = table[15];
             } else if (lt === 0) {
-              activeHighSegs = SEG_ACTIVE_HIGH_TABLE[8];
+              activeHighSegs = table[8];
             } else if (digit === 0 && rbi === 0) {
-              activeHighSegs = SEG_ACTIVE_HIGH_TABLE[15];
+              activeHighSegs = table[15];
             } else {
-              activeHighSegs = SEG_ACTIVE_HIGH_TABLE[digit] ?? SEG_ACTIVE_HIGH_TABLE[15];
+              activeHighSegs = table[digit] ?? table[15];
             }
             const names = ['QA', 'QB', 'QC', 'QD', 'QE', 'QF', 'QG'];
             names.forEach((n, idx) => setOut(comp.id, n, activeHighSegs[idx] ? 0 : 1));
@@ -826,6 +836,26 @@ export function stepSimulation(
               setOut(comp.id, 'SUM', sum & 1 ? 1 : 0);
               setOut(comp.id, 'COUT', sum >= 2 ? 1 : 0);
             }
+            break;
+          }
+          case '4008': {
+            const aVal =
+              (getIn('A1') === 1 ? 1 : 0) |
+              (getIn('A2') === 1 ? 2 : 0) |
+              (getIn('A3') === 1 ? 4 : 0) |
+              (getIn('A4') === 1 ? 8 : 0);
+            const bVal =
+              (getIn('B1') === 1 ? 1 : 0) |
+              (getIn('B2') === 1 ? 2 : 0) |
+              (getIn('B3') === 1 ? 4 : 0) |
+              (getIn('B4') === 1 ? 8 : 0);
+            const ciVal = getIn('CI') === 1 ? 1 : 0;
+            const sum = aVal + bVal + ciVal;
+            setOut(comp.id, 'S1', sum & 1 ? 1 : 0);
+            setOut(comp.id, 'S2', sum & 2 ? 1 : 0);
+            setOut(comp.id, 'S3', sum & 4 ? 1 : 0);
+            setOut(comp.id, 'S4', sum & 8 ? 1 : 0);
+            setOut(comp.id, 'CO', sum >= 16 ? 1 : 0);
             break;
           }
           case 'MUX_2_1': {

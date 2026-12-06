@@ -3,6 +3,7 @@ import { Layers, ListChecks, X } from 'lucide-react';
 import { SchematicProject } from '../types/proteus';
 import { getDeviceDef } from '../data/deviceLibrary';
 import { buildNetlist } from '../engine/logicSim';
+import { useTheme } from '../context/ThemeContext';
 
 interface DesignExplorerModalProps {
   isOpen: boolean;
@@ -17,6 +18,8 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
   onSelectComponent,
   onClose,
 }) => {
+  const { theme } = useTheme();
+  const isDark = theme.mode === 'dark';
   const [tab, setTab] = useState<'parts' | 'nets'>('parts');
 
   const netRows = useMemo(() => {
@@ -44,16 +47,16 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-black/35 flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 bg-black/45 flex items-center justify-center z-50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="design-explorer-title"
     >
-      <div className="w-full max-w-[740px] h-[490px] bg-[#eceef2] border border-[#64748b] proteus-dialog-shadow flex flex-col text-[11px]">
-        <div className="px-3 py-1.5 bg-[#dfe2e8] border-b border-[#9da3ae] flex items-center justify-between">
+      <div className="w-full max-w-[740px] h-[490px] bg-[var(--p-chrome)] border border-[var(--p-border)] proteus-dialog-shadow flex flex-col text-[11px] text-[var(--p-text)]">
+        <div className="px-3 py-1.5 bg-[var(--p-chrome-alt)] border-b border-[var(--p-border)] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#1e3a8a]" />
-            <h2 id="design-explorer-title" className="text-[12px] font-semibold text-[#0f172a]">
+            <Layers className="w-4 h-4 text-[var(--p-accent)]" />
+            <h2 id="design-explorer-title" className="text-[12px] font-semibold text-[var(--p-text)]">
               Design Explorer — {project.title}
             </h2>
           </div>
@@ -61,24 +64,24 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Design Explorer"
-            className="p-0.5 text-[#475569] hover:text-[#0f172a]"
+            className="p-0.5 text-[var(--p-text-muted)] hover:text-[var(--p-text)]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Sub-tabs */}
-        <div className="px-2 pt-1.5 bg-[#e6e8ed] border-b border-[#9da3ae] flex items-center gap-1">
+        <div className="px-2 pt-1.5 bg-[var(--p-chrome-alt)] border-b border-[var(--p-border)] flex items-center gap-1">
           <button
             type="button"
             onClick={() => setTab('parts')}
             className={`px-3 py-1 border border-b-0 rounded-t-xs flex items-center gap-1.5 font-medium ${
               tab === 'parts'
-                ? 'bg-white text-[#0f172a] border-[#9da3ae]'
-                : 'bg-[#d5d9e2] text-[#334155] border-[#adb4c0]'
+                ? 'bg-[var(--p-panel)] text-[var(--p-text)] border-[var(--p-border)]'
+                : 'bg-[var(--p-chrome-deep)] text-[var(--p-text-muted)] border-[var(--p-border)]'
             }`}
           >
-            <ListChecks className="w-3.5 h-3.5 text-[#1d4ed8]" />
+            <ListChecks className="w-3.5 h-3.5 text-[var(--p-accent)]" />
             Bill of Materials ({project.components.length} Parts)
           </button>
           <button
@@ -86,19 +89,19 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
             onClick={() => setTab('nets')}
             className={`px-3 py-1 border border-b-0 rounded-t-xs flex items-center gap-1.5 font-medium ${
               tab === 'nets'
-                ? 'bg-white text-[#0f172a] border-[#9da3ae]'
-                : 'bg-[#d5d9e2] text-[#334155] border-[#adb4c0]'
+                ? 'bg-[var(--p-panel)] text-[var(--p-text)] border-[var(--p-border)]'
+                : 'bg-[var(--p-chrome-deep)] text-[var(--p-text-muted)] border-[var(--p-border)]'
             }`}
           >
             Electrical Netlist ({netRows.length} Active Nets)
           </button>
         </div>
 
-        <div className="flex-1 bg-white overflow-y-auto p-2">
+        <div className="flex-1 bg-[var(--p-panel)] overflow-y-auto p-2">
           {tab === 'parts' ? (
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="bg-[#eef1f5] text-[#334155] border-b border-[#cbd5e1] text-[10px]">
+                <tr className="bg-[var(--p-panel-subtle)] text-[var(--p-text-muted)] border-b border-[var(--p-border-soft)] text-[10px]">
                   <th className="py-1.5 px-2 w-[85px]">Reference</th>
                   <th className="py-1.5 px-2 w-[140px]">Device</th>
                   <th className="py-1.5 px-2 w-[140px]">Value</th>
@@ -116,17 +119,19 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
                         onSelectComponent(c.id);
                         onClose();
                       }}
-                      className="border-b border-[#f1f5f9] hover:bg-[#e5eefb] cursor-pointer"
+                      className="border-b border-[var(--p-border-soft)] hover:bg-[var(--p-panel-hover)] cursor-pointer"
                     >
-                      <td className="py-1 px-2 font-mono-tabular font-bold text-[#991b1b]">
+                      <td className={`py-1 px-2 font-mono-tabular font-bold ${isDark ? 'text-rose-400' : 'text-[#991b1b]'}`}>
                         {c.reference}
                       </td>
-                      <td className="py-1 px-2 font-mono-tabular text-[#0f172a]">
+                      <td className="py-1 px-2 font-mono-tabular text-[var(--p-text)]">
                         {def?.name ?? c.deviceType}
                       </td>
-                      <td className="py-1 px-2 font-mono-tabular text-[#1e3a8a]">{c.value}</td>
-                      <td className="py-1 px-2 text-[#475569]">{def?.library ?? 'USER'}</td>
-                      <td className="py-1 px-2 font-mono-tabular text-[#475569]">
+                      <td className={`py-1 px-2 font-mono-tabular ${isDark ? 'text-sky-400' : 'text-[#1e3a8a]'}`}>
+                        {c.value}
+                      </td>
+                      <td className="py-1 px-2 text-[var(--p-text-muted)]">{def?.library ?? 'USER'}</td>
+                      <td className="py-1 px-2 font-mono-tabular text-[var(--p-text-muted)]">
                         {c.x}th, {c.y}th
                       </td>
                     </tr>
@@ -137,7 +142,7 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
           ) : (
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="bg-[#eef1f5] text-[#334155] border-b border-[#cbd5e1] text-[10px]">
+                <tr className="bg-[var(--p-panel-subtle)] text-[var(--p-text-muted)] border-b border-[var(--p-border-soft)] text-[10px]">
                   <th className="py-1.5 px-2 w-[90px]">Net ID</th>
                   <th className="py-1.5 px-2 w-[80px]">Nodes</th>
                   <th className="py-1.5 px-2">Connected Component Pins</th>
@@ -145,14 +150,14 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
               </thead>
               <tbody>
                 {netRows.map((row, idx) => (
-                  <tr key={row.netId} className="border-b border-[#f1f5f9]">
-                    <td className="py-1 px-2 font-mono-tabular font-semibold text-[#000080]">
+                  <tr key={row.netId} className="border-b border-[var(--p-border-soft)]">
+                    <td className={`py-1 px-2 font-mono-tabular font-semibold ${isDark ? 'text-sky-400' : 'text-[#000080]'}`}>
                       N${String(idx + 1).padStart(4, '0')}
                     </td>
-                    <td className="py-1 px-2 font-mono-tabular text-[#475569]">
+                    <td className="py-1 px-2 font-mono-tabular text-[var(--p-text-muted)]">
                       {row.pins.length}
                     </td>
-                    <td className="py-1 px-2 font-mono-tabular text-[#1f2937]">
+                    <td className="py-1 px-2 font-mono-tabular text-[var(--p-text)]">
                       {row.pins.join(', ')}
                     </td>
                   </tr>
@@ -162,12 +167,12 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
           )}
         </div>
 
-        <div className="px-3 py-2 bg-[#dfe2e8] border-t border-[#9da3ae] flex items-center justify-between">
-          <span className="text-[#475569]">Click any part row to select and locate it on the schematic.</span>
+        <div className="px-3 py-2 bg-[var(--p-chrome-alt)] border-t border-[var(--p-border)] flex items-center justify-between">
+          <span className="text-[var(--p-text-muted)]">Click any part row to select and locate it on the schematic.</span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1 bg-[#f8fafc] border border-[#64748b] hover:bg-[#dce7f7] font-medium text-[#0f172a]"
+            className="px-4 py-1 bg-[var(--p-panel-subtle)] border border-[var(--p-border)] hover:bg-[var(--p-accent-hover)] font-medium text-[var(--p-text)]"
           >
             Close
           </button>
@@ -176,3 +181,4 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
     </div>
   );
 };
+

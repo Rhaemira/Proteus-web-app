@@ -28,6 +28,7 @@ import {
   snapPoint,
 } from '../utils/geometry';
 import { pinKey } from '../engine/logicSim';
+import { useTheme } from '../context/ThemeContext';
 
 export interface ViewportState {
   panX: number;
@@ -125,6 +126,8 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   onPointerCanvasPos,
   canvasRefExternal,
 }) => {
+  const { theme } = useTheme();
+  const cTheme = theme.canvas;
   const internalCanvasRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = canvasRefExternal ?? internalCanvasRef;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -133,6 +136,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
   const [mouseWorld, setMouseWorld] = useState<Point>({ x: 0, y: 0 });
   const [hoveredPin, setHoveredPin] = useState<{ x: number; y: number; name: string } | null>(null);
+  const [hoveredInteractive, setHoveredInteractive] = useState<{ label: string; kind: 'toggle' | 'instrument' } | null>(null);
   const [wireDraft, setWireDraft] = useState<Point[] | null>(null);
   const [horizontalFirst, setHorizontalFirst] = useState(true);
   const [zoomBox, setZoomBox] = useState<{ start: Point; current: Point } | null>(null);
@@ -266,8 +270,8 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         ctx.globalAlpha = 0.6;
       }
 
-      const stroke = isSelected ? '#dc2626' : '#800000';
-      const fill = '#ffffc0';
+      const stroke = isSelected ? cTheme.compSelected : cTheme.compStroke;
+      const fill = cTheme.compFill;
 
       // Draw pins first in world coordinates so rotation/mirror aligns cleanly, OR inside transformed context
       ctx.save();
@@ -348,7 +352,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         if (pin.inverted && def.shape === 'IC_BOX') {
           const bx = pin.side === 'left' ? x2 - 28 : pin.side === 'right' ? x2 + 28 : x2;
           const by = pin.side === 'top' ? y2 - 28 : pin.side === 'bottom' ? y2 + 28 : y2;
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = cTheme.pinBubbleFill;
           ctx.beginPath();
           ctx.arc(bx, by, 26, 0, Math.PI * 2);
           ctx.fill();
@@ -369,7 +373,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           ctx.translate(nx, ny);
           ctx.scale(comp.mirrorX ? -1 : 1, comp.mirrorY ? -1 : 1);
           ctx.rotate((-comp.rotation * Math.PI) / 180);
-          ctx.fillStyle = '#800000';
+          ctx.fillStyle = cTheme.pinNumber;
           ctx.font = '44px "JetBrains Mono", monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -395,7 +399,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           ctx.fill();
           ctx.stroke();
           if (def.shape === 'NAND') {
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = cTheme.pinBubbleFill;
             ctx.beginPath();
             ctx.arc(218, 0, 38, 0, Math.PI * 2);
             ctx.fill();
@@ -423,7 +427,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
             ctx.stroke();
           }
           if (def.shape === 'NOR' || def.shape === 'XNOR') {
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = cTheme.pinBubbleFill;
             ctx.beginPath();
             ctx.arc(232, 0, 38, 0, Math.PI * 2);
             ctx.fill();
@@ -441,7 +445,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           ctx.fill();
           ctx.stroke();
           if (def.shape === 'NOT') {
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = cTheme.pinBubbleFill;
             ctx.beginPath();
             ctx.arc(195, 0, 38, 0, Math.PI * 2);
             ctx.fill();
@@ -631,7 +635,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         case '7SEG_BCD': {
           const hw = def.width / 2 - 140;
           const hh = def.height / 2 - 120;
-          ctx.fillStyle = '#3b070c';
+          ctx.fillStyle = cTheme.sevenSegBody;
           ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
           ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
 
@@ -679,65 +683,74 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
             baseColor === '#3b82f6'
               ? '#3b9eff'
               : baseColor === '#ef4444'
-              ? '#ff2b2b'
+              ? '#ef1e1e'
               : '#22c55e';
-          const coreColor =
-            baseColor === '#3b82f6'
-              ? '#93c5fd'
-              : baseColor === '#ef4444'
-              ? '#fca5a5'
-              : '#86efac';
           const offColor =
             baseColor === '#3b82f6'
               ? '#241429'
               : baseColor === '#ef4444'
-              ? '#4f1014'
+              ? '#4b1115'
               : '#163423';
-          const drawSeg = (x1: number, y1: number, x2: number, y2: number, active: boolean) => {
+          const ht = 24;
+          const ch = 22;
+          const drawHSeg = (x1: number, x2: number, y: number, active: boolean) => {
             ctx.save();
-            ctx.strokeStyle = active ? onColor : offColor;
+            ctx.fillStyle = active ? onColor : offColor;
             if (active) {
               ctx.shadowColor = onColor;
-              ctx.shadowBlur = 14;
+              ctx.shadowBlur = 8;
             }
-            ctx.lineWidth = 40;
-            ctx.lineCap = 'round';
             ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x2, y2);
-            ctx.stroke();
-            if (active) {
-              ctx.shadowBlur = 0;
-              ctx.strokeStyle = coreColor;
-              ctx.lineWidth = 14;
-              ctx.beginPath();
-              ctx.moveTo(x1, y1);
-              ctx.lineTo(x2, y2);
-              ctx.stroke();
-            }
+            ctx.moveTo(x1, y);
+            ctx.lineTo(x1 + ch, y - ht);
+            ctx.lineTo(x2 - ch, y - ht);
+            ctx.lineTo(x2, y);
+            ctx.lineTo(x2 - ch, y + ht);
+            ctx.lineTo(x1 + ch, y + ht);
+            ctx.closePath();
+            ctx.fill();
             ctx.restore();
           };
-          const sw = hw - 90;
-          const sh = hh - 100;
-          drawSeg(-sw + 25, -sh, sw - 25, -sh, segs[0]); // A
-          drawSeg(sw, -sh + 25, sw, -25, segs[1]); // B
-          drawSeg(sw, 25, sw, sh - 25, segs[2]); // C
-          drawSeg(-sw + 25, sh, sw - 25, sh, segs[3]); // D
-          drawSeg(-sw, 25, -sw, sh - 25, segs[4]); // E
-          drawSeg(-sw, -sh + 25, -sw, -25, segs[5]); // F
-          drawSeg(-sw + 25, 0, sw - 25, 0, segs[6]); // G
+          const drawVSeg = (x: number, y1: number, y2: number, active: boolean) => {
+            ctx.save();
+            ctx.fillStyle = active ? onColor : offColor;
+            if (active) {
+              ctx.shadowColor = onColor;
+              ctx.shadowBlur = 8;
+            }
+            ctx.beginPath();
+            ctx.moveTo(x, y1);
+            ctx.lineTo(x + ht, y1 + ch);
+            ctx.lineTo(x + ht, y2 - ch);
+            ctx.lineTo(x, y2);
+            ctx.lineTo(x - ht, y2 - ch);
+            ctx.lineTo(x - ht, y1 + ch);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          };
+          const sw = hw - 92;
+          const sh = hh - 98;
+          const gap = 14;
+          drawHSeg(-sw + gap, sw - gap, -sh, segs[0]); // A
+          drawVSeg(sw, -sh + gap, -gap / 2, segs[1]); // B
+          drawVSeg(sw, gap / 2, sh - gap, segs[2]); // C
+          drawHSeg(-sw + gap, sw - gap, sh, segs[3]); // D
+          drawVSeg(-sw, gap / 2, sh - gap, segs[4]); // E
+          drawVSeg(-sw, -sh + gap, -gap / 2, segs[5]); // F
+          drawHSeg(-sw + gap, sw - gap, 0, segs[6]); // G
           break;
         }
         case 'CLOCK':
         case 'GENERATOR_BOX': {
           const outLevel = readPin('OUT');
-          ctx.fillStyle = outLevel === 1 ? '#fee2e2' : fill;
+          ctx.fillStyle = outLevel === 1 ? (theme.mode === 'dark' ? '#7f1d1d' : '#fee2e2') : fill;
           ctx.beginPath();
           ctx.arc(0, 0, 145, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
-          ctx.strokeStyle = '#000080';
-          ctx.fillStyle = '#000080';
+          ctx.strokeStyle = cTheme.pinText;
+          ctx.fillStyle = cTheme.pinText;
           ctx.lineWidth = 14;
           if (comp.deviceType === 'GEN_DC') {
             ctx.font = 'bold 90px "JetBrains Mono", monospace';
@@ -772,7 +785,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         }
         case 'SWITCH': {
           const closed = Boolean(comp.state?.closed);
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = cTheme.pinBubbleFill;
           ctx.beginPath();
           ctx.arc(-120, 0, 26, 0, Math.PI * 2);
           ctx.fill();
@@ -790,7 +803,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         }
         case 'BUTTON': {
           const pressed = Boolean(comp.state?.pressed);
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = cTheme.pinBubbleFill;
           ctx.beginPath();
           ctx.arc(-120, 0, 26, 0, Math.PI * 2);
           ctx.fill();
@@ -812,18 +825,21 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           break;
         }
         case 'POWER': {
-          ctx.strokeStyle = '#000080';
-          ctx.lineWidth = 18;
+          ctx.fillStyle = cTheme.powerFill;
+          ctx.strokeStyle = cTheme.powerStroke;
+          ctx.lineWidth = 15;
+          ctx.lineJoin = 'round';
           ctx.beginPath();
-          ctx.moveTo(-100, 0);
-          ctx.lineTo(100, 0);
-          ctx.moveTo(0, 0);
-          ctx.lineTo(0, 50);
+          ctx.moveTo(-72, 0);
+          ctx.lineTo(72, 0);
+          ctx.lineTo(0, -112);
+          ctx.closePath();
+          ctx.fill();
           ctx.stroke();
           break;
         }
         case 'GROUND': {
-          ctx.strokeStyle = '#000080';
+          ctx.strokeStyle = cTheme.powerStroke;
           ctx.lineWidth = 18;
           ctx.beginPath();
           ctx.moveTo(-120, 0);
@@ -1031,7 +1047,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           // Pin names inside box & pin numbers outside
           ctx.font = '56px "JetBrains Mono", monospace';
           for (const pin of def.pins) {
-            ctx.fillStyle = '#000080';
+            ctx.fillStyle = cTheme.pinText;
             if (pin.side === 'left') {
               ctx.textAlign = 'left';
               ctx.textBaseline = 'middle';
@@ -1045,7 +1061,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
               } else {
                 ctx.fillText(pin.name, -hw + 25, pin.dy);
               }
-              ctx.fillStyle = '#800000';
+              ctx.fillStyle = cTheme.pinNumber;
               ctx.font = '44px "JetBrains Mono", monospace';
               ctx.textAlign = 'right';
               ctx.fillText(pin.number, -hw - 35, pin.dy - 28);
@@ -1054,7 +1070,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
               ctx.textAlign = 'right';
               ctx.textBaseline = 'middle';
               ctx.fillText(pin.name, hw - 25, pin.dy);
-              ctx.fillStyle = '#800000';
+              ctx.fillStyle = cTheme.pinNumber;
               ctx.font = '44px "JetBrains Mono", monospace';
               ctx.textAlign = 'left';
               ctx.fillText(pin.number, hw + 35, pin.dy - 28);
@@ -1074,7 +1090,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       }
       ctx.restore();
 
-      // Draw Reference (Red) and Value (Blue) upright in world coordinates
+      // Draw Reference and Value upright in world coordinates
       const bounds = getComponentBounds(comp, def);
       const isTerminal =
         def.shape === 'TERMINAL_PORT' ||
@@ -1087,12 +1103,12 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         if (!comp.hideReference && comp.reference) {
-          ctx.fillStyle = '#cc0000';
+          ctx.fillStyle = cTheme.refText;
           ctx.font = 'bold 62px "JetBrains Mono", monospace';
           ctx.fillText(comp.reference, comp.x + 115, comp.y - 36);
         }
         if (!comp.hideValue && comp.value) {
-          ctx.fillStyle = '#000099';
+          ctx.fillStyle = cTheme.valueText;
           ctx.font = '58px "JetBrains Mono", monospace';
           ctx.fillText(comp.value, comp.x + 115, comp.y + 38);
         }
@@ -1108,23 +1124,29 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           def.shape !== 'POWER' &&
           !isTerminal
         ) {
-          ctx.fillStyle = '#cc0000';
+          ctx.fillStyle = cTheme.refText;
           ctx.textBaseline = 'bottom';
           ctx.fillText(comp.reference, labelX, bounds.minY - 25);
         }
-        if (!comp.hideValue && comp.value && def.shape !== 'LOGICSTATE' && def.shape !== 'GROUND') {
-          ctx.fillStyle = '#000099';
+        if (
+          !comp.hideValue &&
+          comp.value &&
+          def.shape !== 'LOGICSTATE' &&
+          def.shape !== 'GROUND' &&
+          !(def.shape === 'POWER' && comp.value === '+5V')
+        ) {
+          ctx.fillStyle = isTerminal ? '#000099' : cTheme.valueText;
           ctx.textBaseline = def.shape === 'POWER' ? 'bottom' : isTerminal ? 'middle' : 'top';
           ctx.font = isTerminal ? 'bold 56px "JetBrains Mono", monospace' : '60px "JetBrains Mono", monospace';
           const valY =
-            def.shape === 'POWER' ? bounds.minY - 10 : isTerminal ? comp.y + 4 : bounds.maxY + 25;
+            def.shape === 'POWER' ? bounds.minY - 32 : isTerminal ? comp.y + 4 : bounds.maxY + 25;
           ctx.fillText(comp.value, labelX, valY);
         }
       }
 
       // Selection bounding box
       if (isSelected && !isGhost) {
-        ctx.strokeStyle = '#ef4444';
+        ctx.strokeStyle = cTheme.compSelected;
         ctx.lineWidth = 8;
         ctx.setLineDash([28, 22]);
         ctx.strokeRect(
@@ -1142,9 +1164,15 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         for (const wp of worldPins) {
           const lvl = readPin(wp.pin.id);
           ctx.fillStyle =
-            lvl === 1 ? '#ef4444' : lvl === 0 ? '#2563eb' : lvl === 'X' ? '#eab308' : '#94a3b8';
+            lvl === 1
+              ? cTheme.wireHigh
+              : lvl === 0
+              ? cTheme.wireLow
+              : lvl === 'X'
+              ? cTheme.wireConflict
+              : cTheme.wireFloat;
           ctx.fillRect(wp.x - 24, wp.y - 24, 48, 48);
-          ctx.strokeStyle = '#1e293b';
+          ctx.strokeStyle = theme.mode === 'dark' ? '#0f172a' : '#1e293b';
           ctx.lineWidth = 4;
           ctx.strokeRect(wp.x - 24, wp.y - 24, 48, 48);
         }
@@ -1152,7 +1180,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
       ctx.restore();
     },
-    [showPinLogic, simSnapshot, simStatus]
+    [cTheme, showPinLogic, simSnapshot, simStatus, theme.mode]
   );
 
   // Main render loop
@@ -1174,7 +1202,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     ctx.scale(dpr, dpr);
 
     // Workspace outer background
-    ctx.fillStyle = '#c5cad4';
+    ctx.fillStyle = cTheme.workspaceBg;
     ctx.fillRect(0, 0, cssW, cssH);
 
     // Apply World Transform
@@ -1183,11 +1211,11 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     ctx.scale(scale, scale);
     ctx.translate(-viewport.panX, -viewport.panY);
 
-    // Sheet drop shadow & authentic Proteus 8 warm olive-cream paper (#e8e7d6)
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    // Sheet drop shadow & themed schematic sheet background
+    ctx.fillStyle = cTheme.sheetShadow;
     ctx.fillRect(-SHEET_HALF_W + 60, -SHEET_HALF_H + 60, SHEET_HALF_W * 2, SHEET_HALF_H * 2);
 
-    ctx.fillStyle = '#e8e7d6';
+    ctx.fillStyle = cTheme.sheetBg;
     ctx.fillRect(-SHEET_HALF_W, -SHEET_HALF_H, SHEET_HALF_W * 2, SHEET_HALF_H * 2);
 
     // Grid inside sheet
@@ -1200,7 +1228,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       if (gridStyle === 'lines') {
         // Minor grid (100th) when zoomed in enough
         if (viewport.zoom >= 0.42) {
-          ctx.strokeStyle = '#d4d3c2';
+          ctx.strokeStyle = cTheme.gridMinor;
           ctx.lineWidth = Math.max(2.5, 0.7 / scale);
           ctx.beginPath();
           for (let gx = startX; gx <= endX; gx += GRID_STEP) {
@@ -1216,7 +1244,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           ctx.stroke();
         }
         // Major grid (500th)
-        ctx.strokeStyle = '#bfbeb0';
+        ctx.strokeStyle = cTheme.gridMajor;
         ctx.lineWidth = Math.max(4, 1.0 / scale);
         ctx.beginPath();
         for (let gx = -5000; gx <= 5000; gx += 500) {
@@ -1230,7 +1258,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         ctx.stroke();
       } else {
         const step = viewport.zoom < 0.45 ? 500 : GRID_STEP;
-        ctx.fillStyle = '#8b8a7a';
+        ctx.fillStyle = cTheme.gridDots;
         const dotSize = Math.max(8, 1.4 / scale);
         for (let gx = startX; gx <= endX; gx += step) {
           for (let gy = startY; gy <= endY; gy += step) {
@@ -1240,15 +1268,15 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       }
     }
 
-    // Authentic Proteus 8 faint blue origin axis line & crosshair target at (0, 0)
+    // Authentic Proteus 8 origin axis line & crosshair target at (0, 0)
     ctx.save();
-    ctx.strokeStyle = 'rgba(37, 99, 235, 0.28)';
+    ctx.strokeStyle = cTheme.originLine;
     ctx.lineWidth = Math.max(4, 1.0 / scale);
     ctx.beginPath();
     ctx.moveTo(-SHEET_HALF_W + 160, 0);
     ctx.lineTo(SHEET_HALF_W - 160, 0);
     ctx.stroke();
-    ctx.strokeStyle = '#1d4ed8';
+    ctx.strokeStyle = cTheme.originCrosshair;
     ctx.lineWidth = Math.max(6, 1.2 / scale);
     ctx.beginPath();
     ctx.arc(0, 0, 42, 0, Math.PI * 2);
@@ -1259,15 +1287,15 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     ctx.stroke();
     ctx.restore();
 
-    // Authentic Proteus Blue Sheet Frame & Zone Markers
-    ctx.strokeStyle = '#000080';
+    // Authentic Proteus Sheet Frame & Zone Markers
+    ctx.strokeStyle = cTheme.frameColor;
     ctx.lineWidth = 14;
     ctx.strokeRect(-SHEET_HALF_W, -SHEET_HALF_H, SHEET_HALF_W * 2, SHEET_HALF_H * 2);
     ctx.lineWidth = 8;
     ctx.strokeRect(-SHEET_HALF_W + 140, -SHEET_HALF_H + 140, SHEET_HALF_W * 2 - 280, SHEET_HALF_H * 2 - 280);
 
     // Zone ticks & numbers 1..4 / A..D
-    ctx.fillStyle = '#000080';
+    ctx.fillStyle = cTheme.frameColor;
     ctx.font = 'bold 90px "Public Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1310,9 +1338,9 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     const tbH = 560;
     const tbX = SHEET_HALF_W - 140 - tbW;
     const tbY = SHEET_HALF_H - 140 - tbH;
-    ctx.fillStyle = '#e8e7d6';
+    ctx.fillStyle = cTheme.titleBlockBg;
     ctx.fillRect(tbX, tbY, tbW, tbH);
-    ctx.strokeStyle = '#000080';
+    ctx.strokeStyle = cTheme.frameColor;
     ctx.lineWidth = 10;
     ctx.strokeRect(tbX, tbY, tbW, tbH);
     ctx.beginPath();
@@ -1324,7 +1352,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     ctx.lineTo(tbX + 1650, tbY + tbH);
     ctx.stroke();
 
-    ctx.fillStyle = '#000080';
+    ctx.fillStyle = cTheme.frameColor;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 88px "Public Sans", sans-serif';
@@ -1338,11 +1366,19 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     ctx.fillText(`REV: ${project.revision}`, tbX + 1700, tbY + 298, 640);
     ctx.fillText(`SHEET: 1 OF 1`, tbX + 1700, tbY + 472, 640);
 
-    // Draw Text Annotations
+    // Draw Text Annotations (auto-adapt dark ink annotations for Dark Mode readability)
     for (const ann of project.annotations) {
       const hasRtl = /[\u0600-\u06FF]/.test(ann.text);
+      const isDarkInk =
+        !ann.color ||
+        ann.color.toLowerCase() === '#000080' ||
+        ann.color.toLowerCase() === '#000000' ||
+        ann.color.toLowerCase() === '#1e293b';
       ctx.save();
-      ctx.fillStyle = ann.color || '#000080';
+      ctx.fillStyle =
+        theme.mode === 'dark' && isDarkInk
+          ? cTheme.annotationDefault
+          : ann.color || cTheme.annotationDefault;
       ctx.font = `bold ${(ann.fontSize ?? 14) * 5.2}px "Public Sans", sans-serif`;
       ctx.direction = hasRtl ? 'rtl' : 'ltr';
       ctx.textAlign = 'left';
@@ -1355,13 +1391,21 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     const simActive = simStatus !== 'stopped' && simSnapshot !== null;
     for (const wire of project.wires) {
       if (wire.points.length < 2) continue;
-      const isSelected = selectedIds.includes(wire.id);
+      const isSelected = simStatus === 'stopped' && selectedIds.includes(wire.id);
       const wireLevel = simActive ? simSnapshot?.wireLevels[wire.id] : undefined;
       ctx.strokeStyle = isSelected
-        ? '#ef4444'
+        ? cTheme.compSelected
         : showWireLogicColor && simActive
-        ? levelToColor(wireLevel, '#007a00')
-        : '#007a00';
+        ? wireLevel === 1
+          ? cTheme.wireHigh
+          : wireLevel === 0
+          ? cTheme.wireLow
+          : wireLevel === 'X'
+          ? cTheme.wireConflict
+          : wireLevel === 'Z'
+          ? cTheme.wireFloat
+          : cTheme.wireDefault
+        : cTheme.wireDefault;
       ctx.lineWidth = isSelected ? 18 : 12;
       ctx.lineCap = 'square';
       ctx.lineJoin = 'miter';
@@ -1379,7 +1423,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       const snappedMouse = snapPoint(mouseWorld);
       const seg = buildOrthogonalPath(last, snappedMouse, horizontalFirst);
       const fullPreview = [...wireDraft, ...seg.slice(1)];
-      ctx.strokeStyle = '#16a34a';
+      ctx.strokeStyle = cTheme.wireDefault;
       ctx.lineWidth = 12;
       ctx.setLineDash([32, 20]);
       ctx.beginPath();
@@ -1393,8 +1437,8 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
     // Draw Junction Dots
     for (const j of project.junctions) {
-      const isSel = selectedIds.includes(j.id);
-      ctx.fillStyle = isSel ? '#ef4444' : '#007a00';
+      const isSel = simStatus === 'stopped' && selectedIds.includes(j.id);
+      ctx.fillStyle = isSel ? cTheme.compSelected : cTheme.wireDefault;
       ctx.beginPath();
       ctx.arc(j.x, j.y, 30, 0, Math.PI * 2);
       ctx.fill();
@@ -1402,18 +1446,18 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
     // Draw Wire Labels
     for (const lbl of project.wireLabels) {
-      ctx.fillStyle = '#000080';
+      ctx.fillStyle = cTheme.wireLabelText;
       ctx.font = 'bold 64px "JetBrains Mono", monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.fillText(lbl.text, lbl.x + 15, lbl.y - 18);
-      ctx.fillStyle = '#2563eb';
+      ctx.fillStyle = cTheme.wireLabelNode;
       ctx.fillRect(lbl.x - 16, lbl.y - 16, 32, 32);
     }
 
     // Draw Placed Components
     for (const comp of project.components) {
-      drawComponent(ctx, comp, selectedIds.includes(comp.id), false);
+      drawComponent(ctx, comp, simStatus === 'stopped' && selectedIds.includes(comp.id), false);
     }
 
     // Draw Ghost Component Preview if placing
@@ -1444,9 +1488,9 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       drawComponent(ctx, ghost, false, true);
     }
 
-    // Draw Hovered Pin Snap Square (Classic Proteus Red/Green Cross Box)
+    // Draw Hovered Pin Snap Square
     if (hoveredPin) {
-      ctx.strokeStyle = wireDraft ? '#dc2626' : '#16a34a';
+      ctx.strokeStyle = wireDraft ? cTheme.wireHigh : cTheme.wireDefault;
       ctx.lineWidth = 10;
       ctx.strokeRect(hoveredPin.x - 42, hoveredPin.y - 42, 84, 84);
     }
@@ -1454,16 +1498,19 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     // Draw Junction cursor preview
     if (activeMode === 'junction') {
       const sp = snapPoint(mouseWorld);
-      ctx.fillStyle = 'rgba(0, 122, 0, 0.55)';
+      ctx.fillStyle = cTheme.wireDefault;
+      ctx.globalAlpha = 0.55;
       ctx.beginPath();
       ctx.arc(sp.x, sp.y, 32, 0, Math.PI * 2);
       ctx.fill();
+      ctx.globalAlpha = 1;
     }
 
     ctx.restore();
   }, [
     activeDeviceType,
     activeMode,
+    cTheme,
     canvasRef,
     drawComponent,
     gridStyle,
@@ -1478,6 +1525,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     showWireLogicColor,
     simSnapshot,
     simStatus,
+    theme.mode,
     viewport,
     wireDraft,
   ]);
@@ -1575,8 +1623,17 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     const pHit = hitTestPin(wPos, project.components, 55);
     if (pHit) {
       setHoveredPin({ x: pHit.worldPin.x, y: pHit.worldPin.y, name: `${pHit.component.reference}.${pHit.worldPin.pin.name}` });
+      setHoveredInteractive(null);
     } else {
       setHoveredPin(null);
+      const cHit = hitTestComponent(wPos, project.components);
+      if (cHit && (cHit.deviceType === 'LOGICSTATE' || cHit.deviceType === 'SWITCH' || cHit.deviceType === 'BUTTON')) {
+        setHoveredInteractive({ label: `Click to toggle ${cHit.reference}`, kind: 'toggle' });
+      } else if (cHit && getDeviceDef(cHit.deviceType)?.placementMode === 'instrument') {
+        setHoveredInteractive({ label: `Double-click to open ${cHit.reference}`, kind: 'instrument' });
+      } else {
+        setHoveredInteractive(null);
+      }
     }
   };
 
@@ -1694,10 +1751,12 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         interactiveHit &&
         (interactiveHit.deviceType === 'LOGICSTATE' || interactiveHit.deviceType === 'SWITCH')
       ) {
+        onSelectIds([]);
         onToggleInteractive(interactiveHit.id);
         return;
       }
       if (interactiveHit && interactiveHit.deviceType === 'BUTTON') {
+        onSelectIds([]);
         buttonHeldRef.current = interactiveHit.id;
         onToggleInteractive(interactiveHit.id, true);
         return;
@@ -1872,6 +1931,10 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       ? 'cursor-grab'
       : activeMode === 'zoom_area'
       ? 'cursor-zoom-in'
+      : hoveredPin && (activeMode === 'selection' || activeMode === 'component' || wireDraft)
+      ? 'cursor-crosshair'
+      : hoveredInteractive
+      ? 'cursor-pointer'
       : wireDraft || activeMode !== 'selection'
       ? 'cursor-crosshair'
       : 'cursor-default';
@@ -1889,25 +1952,46 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   const hLeftPct = Math.max(0, Math.min(1 - hRatio, hCenterPct - hRatio / 2));
   const vTopPct = Math.max(0, Math.min(1 - vRatio, vCenterPct - vRatio / 2));
 
+  const hoverHint = hoveredPin
+    ? wireDraft
+      ? `${hoveredPin.name} — Click to finish wire (Esc to cancel)`
+      : activeMode === 'selection' || activeMode === 'component'
+      ? `${hoveredPin.name} — Click pin to start wire`
+      : hoveredPin.name
+    : hoveredInteractive
+    ? hoveredInteractive.label
+    : null;
+
   return (
-    <div ref={containerRef} className="relative flex-1 overflow-hidden bg-[#c5cad4]">
+    <div ref={containerRef} className="relative flex-1 overflow-hidden bg-[var(--p-workspace)]">
       <canvas
         ref={canvasRef}
         data-testid="schematic-canvas"
         onPointerMove={handlePointerMove}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
-        onPointerLeave={() => onPointerCanvasPos?.(null)}
+        onPointerLeave={() => {
+          onPointerCanvasPos?.(null);
+          setHoveredPin(null);
+          setHoveredInteractive(null);
+        }}
         onDoubleClick={handleDoubleClick}
         onContextMenu={(e) => e.preventDefault()}
         className={`block ${cursorClass}`}
         style={{ width: 'calc(100% - 13px)', height: 'calc(100% - 13px)' }}
       />
 
+      {/* Subtle contextual hover pill for discoverability */}
+      {hoverHint && !contextMenu && !inlinePrompt && (
+        <div className="absolute top-2 left-2 px-2 py-0.5 bg-[var(--p-chrome)]/95 border border-[var(--p-border)] text-[10.5px] font-mono-tabular text-[var(--p-text)] shadow-sm pointer-events-none z-20 rounded-xs">
+          {hoverHint}
+        </div>
+      )}
+
       {/* Zoom-to-Area Marquee Box */}
       {zoomBox && (
         <div
-          className="absolute border-2 border-dashed border-[#1d4ed8] bg-[#3b82f6]/12 pointer-events-none z-20"
+          className="absolute border-2 border-dashed border-[var(--p-accent)] bg-[#3b82f6]/15 pointer-events-none z-20"
           style={{
             left: Math.min(zoomBox.start.x, zoomBox.current.x),
             top: Math.min(zoomBox.start.y, zoomBox.current.y),
@@ -1919,7 +2003,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
       {/* Classic Proteus Bottom Horizontal Scrollbar */}
       <div
-        className="absolute left-0 right-[13px] bottom-0 h-[13px] bg-[#dfe2e8] border-t border-[#adb4c0] select-none z-10"
+        className="absolute left-0 right-[13px] bottom-0 h-[13px] bg-[var(--p-scrollbar-track)] border-t border-[var(--p-border)] select-none z-10"
         onPointerDown={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           const rel = (e.clientX - rect.left) / rect.width;
@@ -1928,7 +2012,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         }}
       >
         <div
-          className="absolute top-[1px] bottom-[1px] bg-[#b8bec9] hover:bg-[#9aa2b1] border border-[#8c929d] cursor-pointer"
+          className="absolute top-[1px] bottom-[1px] bg-[var(--p-scrollbar-thumb)] border border-[var(--p-border)] cursor-pointer"
           style={{ left: `${hLeftPct * 100}%`, width: `${hRatio * 100}%` }}
           onPointerDown={(e) => {
             e.stopPropagation();
@@ -1951,7 +2035,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
       {/* Classic Proteus Right Vertical Scrollbar */}
       <div
-        className="absolute top-0 bottom-[13px] right-0 w-[13px] bg-[#dfe2e8] border-l border-[#adb4c0] select-none z-10"
+        className="absolute top-0 bottom-[13px] right-0 w-[13px] bg-[var(--p-scrollbar-track)] border-l border-[var(--p-border)] select-none z-10"
         onPointerDown={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           const rel = (e.clientY - rect.top) / rect.height;
@@ -1960,7 +2044,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         }}
       >
         <div
-          className="absolute left-[1px] right-[1px] bg-[#b8bec9] hover:bg-[#9aa2b1] border border-[#8c929d] cursor-pointer"
+          className="absolute left-[1px] right-[1px] bg-[var(--p-scrollbar-thumb)] border border-[var(--p-border)] cursor-pointer"
           style={{ top: `${vTopPct * 100}%`, height: `${vRatio * 100}%` }}
           onPointerDown={(e) => {
             e.stopPropagation();
@@ -1982,7 +2066,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       </div>
 
       {/* Bottom-right scrollbar corner box */}
-      <div className="absolute right-0 bottom-0 w-[13px] h-[13px] bg-[#d4d7df] border-t border-l border-[#adb4c0] z-10" />
+      <div className="absolute right-0 bottom-0 w-[13px] h-[13px] bg-[var(--p-chrome-alt)] border-t border-l border-[var(--p-border)] z-10" />
 
       {/* Inline Wire Label / 2D Text Prompt */}
       {inlinePrompt && (
@@ -2002,9 +2086,9 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
             left: Math.min(inlinePrompt.screenX, Math.max(20, viewport.width - 230)),
             top: Math.min(inlinePrompt.screenY, Math.max(20, viewport.height - 90)),
           }}
-          className="absolute bg-[#eceef2] border border-[#64748b] proteus-dialog-shadow p-2 z-40 w-[210px] text-[11px]"
+          className="absolute bg-[var(--p-chrome)] border border-[var(--p-border)] proteus-dialog-shadow p-2 z-40 w-[210px] text-[11px] text-[var(--p-text)]"
         >
-          <div className="font-semibold text-[#0f172a] mb-1">
+          <div className="font-semibold text-[var(--p-text)] mb-1">
             {inlinePrompt.kind === 'wire_label' ? 'Place Wire Label' : 'Place 2D Text'}
           </div>
           <input
@@ -2016,13 +2100,13 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
               if (e.key === 'Escape') setInlinePrompt(null);
             }}
             placeholder={inlinePrompt.kind === 'wire_label' ? 'e.g. CLK, DATA0' : 'Label text...'}
-            className="w-full px-2 py-1 bg-white border border-[#8c929d] mb-1.5 font-mono-tabular"
+            className="w-full px-2 py-1 bg-[var(--p-panel)] text-[var(--p-text)] border border-[var(--p-border)] mb-1.5 font-mono-tabular"
           />
           <div className="flex justify-end gap-1">
-            <button type="submit" className="px-2.5 py-0.5 bg-[#f8fafc] border border-[#64748b] hover:bg-[#dce7f7]">
+            <button type="submit" className="px-2.5 py-0.5 bg-[var(--p-panel)] border border-[var(--p-border)] hover:bg-[var(--p-accent-hover)]">
               OK
             </button>
-            <button type="button" onClick={() => setInlinePrompt(null)} className="px-2 py-0.5 bg-[#f8fafc] border border-[#8c929d]">
+            <button type="button" onClick={() => setInlinePrompt(null)} className="px-2 py-0.5 bg-[var(--p-panel)] border border-[var(--p-border)] hover:bg-[var(--p-panel-hover)]">
               Cancel
             </button>
           </div>
@@ -2036,7 +2120,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
             left: Math.min(contextMenu.screenX, Math.max(20, viewport.width - 190)),
             top: Math.min(contextMenu.screenY, Math.max(20, viewport.height - 220)),
           }}
-          className="absolute bg-[#f8f9fa] border border-[#8c929d] shadow-lg py-1 min-w-[178px] z-40 text-[11px]"
+          className="absolute bg-[var(--p-chrome)] border border-[var(--p-border)] proteus-dialog-shadow py-1 min-w-[178px] z-40 text-[11px]"
           role="menu"
         >
           {contextMenu.component && (
@@ -2048,7 +2132,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
                     onOpenInstrument(contextMenu.component!);
                     setContextMenu(null);
                   }}
-                  className="w-full px-3 py-1 text-left font-semibold text-[#1e3a8a] hover:bg-[#2563eb] hover:text-white"
+                  className="w-full px-3 py-1 text-left font-semibold text-[var(--p-accent)] hover:bg-[var(--p-accent)] hover:text-white"
                 >
                   Open Instrument Window
                 </button>
@@ -2059,18 +2143,18 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
                   onEditComponent(contextMenu.component!);
                   setContextMenu(null);
                 }}
-                className="w-full px-3 py-1 text-left text-[#111827] hover:bg-[#2563eb] hover:text-white"
+                className="w-full px-3 py-1 text-left text-[var(--p-text)] hover:bg-[var(--p-accent)] hover:text-white"
               >
                 Edit Properties...
               </button>
-              <div className="my-1 border-t border-[#d1d5db]" />
+              <div className="my-1 border-t border-[var(--p-border-soft)]" />
               <button
                 type="button"
                 onClick={() => {
                   onRotateComponent(contextMenu.component!.id, 1);
                   setContextMenu(null);
                 }}
-                className="w-full px-3 py-1 text-left text-[#111827] hover:bg-[#2563eb] hover:text-white"
+                className="w-full px-3 py-1 text-left text-[var(--p-text)] hover:bg-[var(--p-accent)] hover:text-white"
               >
                 Rotate Clockwise (+90°)
               </button>
@@ -2080,7 +2164,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
                   onRotateComponent(contextMenu.component!.id, -1);
                   setContextMenu(null);
                 }}
-                className="w-full px-3 py-1 text-left text-[#111827] hover:bg-[#2563eb] hover:text-white"
+                className="w-full px-3 py-1 text-left text-[var(--p-text)] hover:bg-[var(--p-accent)] hover:text-white"
               >
                 Rotate Anti-Clockwise (-90°)
               </button>
@@ -2090,7 +2174,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
                   onMirrorComponent(contextMenu.component!.id, 'x');
                   setContextMenu(null);
                 }}
-                className="w-full px-3 py-1 text-left text-[#111827] hover:bg-[#2563eb] hover:text-white"
+                className="w-full px-3 py-1 text-left text-[var(--p-text)] hover:bg-[var(--p-accent)] hover:text-white"
               >
                 X-Mirror
               </button>
@@ -2100,18 +2184,18 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
                   onMirrorComponent(contextMenu.component!.id, 'y');
                   setContextMenu(null);
                 }}
-                className="w-full px-3 py-1 text-left text-[#111827] hover:bg-[#2563eb] hover:text-white"
+                className="w-full px-3 py-1 text-left text-[var(--p-text)] hover:bg-[var(--p-accent)] hover:text-white"
               >
                 Y-Mirror
               </button>
-              <div className="my-1 border-t border-[#d1d5db]" />
+              <div className="my-1 border-t border-[var(--p-border-soft)]" />
               <button
                 type="button"
                 onClick={() => {
                   onDeleteById(contextMenu.component!.id);
                   setContextMenu(null);
                 }}
-                className="w-full px-3 py-1 text-left text-[#b91c1c] hover:bg-[#dc2626] hover:text-white"
+                className="w-full px-3 py-1 text-left text-rose-500 hover:bg-[#dc2626] hover:text-white"
               >
                 Delete Object
               </button>
@@ -2124,7 +2208,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
                 onDeleteById(contextMenu.wireId!);
                 setContextMenu(null);
               }}
-              className="w-full px-3 py-1 text-left text-[#b91c1c] hover:bg-[#dc2626] hover:text-white"
+              className="w-full px-3 py-1 text-left text-rose-500 hover:bg-[#dc2626] hover:text-white"
             >
               Delete Wire
             </button>

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { DEVICE_LIBRARY } from '../data/deviceLibrary';
 import { DeviceCategory, DeviceDefinition } from '../types/proteus';
 import { DeviceSymbolSvg } from './DeviceSymbolSvg';
+import { useTheme } from '../context/ThemeContext';
 
 interface PickDevicesModalProps {
   isOpen: boolean;
@@ -133,6 +134,8 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
   onClose,
   onPickDevice,
 }) => {
+  const { theme } = useTheme();
+  const isDark = theme.mode === 'dark';
   const [keywords, setKeywords] = useState('');
   const [matchWholeWords, setMatchWholeWords] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<'(All Categories)' | DeviceCategory>('(All Categories)');
@@ -199,19 +202,19 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-black/35 flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 bg-black/45 flex items-center justify-center z-50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pick-devices-title"
     >
-      <div className="w-full max-w-[960px] max-h-[92vh] overflow-y-auto bg-[#eceef2] border border-[#64748b] proteus-dialog-shadow flex flex-col">
+      <div className="w-full max-w-[960px] max-h-[92vh] overflow-y-auto bg-[var(--p-chrome)] border border-[var(--p-border)] proteus-dialog-shadow flex flex-col text-[var(--p-text)]">
         {/* Title Bar */}
-        <div className="px-3 py-1.5 bg-[#dfe2e8] border-b border-[#9da3ae] flex items-center justify-between">
+        <div className="px-3 py-1.5 bg-[var(--p-chrome-alt)] border-b border-[var(--p-border)] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="inline-block px-1 py-0.5 bg-[#000080] text-white font-bold text-[9px] leading-none">
+            <span className="inline-block px-1 py-0.5 bg-[var(--p-accent)] text-white font-bold text-[9px] leading-none">
               ISIS
             </span>
-            <h2 id="pick-devices-title" className="text-[12px] font-semibold text-[#0f172a]">
+            <h2 id="pick-devices-title" className="text-[12px] font-semibold text-[var(--p-text)]">
               Pick Devices
             </h2>
           </div>
@@ -219,7 +222,7 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Pick Devices"
-            className="p-0.5 text-[#475569] hover:text-[#0f172a] hover:bg-[#cbd5e1] rounded-xs"
+            className="p-0.5 text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-panel-hover)] rounded-xs"
           >
             <X className="w-4 h-4" />
           </button>
@@ -230,7 +233,7 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
           {/* Left Column: Keywords + Match Whole Words + Category + Sub-category + Manufacturer */}
           <div className="col-span-3 flex flex-col gap-2">
             <div>
-              <label htmlFor="pick-keywords" className="block font-semibold text-[#334155] mb-1">
+              <label htmlFor="pick-keywords" className="block font-semibold text-[var(--p-text)] mb-1">
                 Keywords:
               </label>
               <input
@@ -247,23 +250,23 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
                   }
                 }}
                 placeholder="e.g. 74147, 74153, 2N2222..."
-                className="w-full px-2 py-1 bg-white border border-[#8c929d] focus:border-[#2563eb] focus:outline-none text-[11px]"
+                className="w-full px-2 py-1 bg-[var(--p-panel)] border border-[var(--p-border)] focus:border-[var(--p-accent-border)] focus:outline-none text-[11px] text-[var(--p-text)]"
               />
-              <label className="mt-1 flex items-center gap-1.5 text-[10.5px] text-[#1e293b] cursor-pointer select-none">
+              <label className="mt-1 flex items-center gap-1.5 text-[10.5px] text-[var(--p-text)] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={matchWholeWords}
                   onChange={(e) => setMatchWholeWords(e.target.checked)}
-                  className="accent-[#2563eb]"
+                  className="accent-[var(--p-accent)]"
                 />
                 <span>Match Whole Words?</span>
               </label>
             </div>
 
             <div className="flex flex-col">
-              <div className="font-semibold text-[#334155] mb-0.5">Category:</div>
+              <div className="font-semibold text-[var(--p-text)] mb-0.5">Category:</div>
               <div
-                className="bg-white border border-[#8c929d] h-[168px] overflow-y-auto p-0.5"
+                className="bg-[var(--p-panel)] border border-[var(--p-border)] h-[168px] overflow-y-auto p-0.5"
                 role="listbox"
                 aria-label="Device Categories"
               >
@@ -280,8 +283,8 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
                     }}
                     className={`w-full text-left px-1.5 py-0.5 text-[11px] truncate ${
                       selectedCategory === cat
-                        ? 'bg-[#2563eb] text-white font-medium'
-                        : 'text-[#111827] hover:bg-[#e5eefb]'
+                        ? 'bg-[var(--p-accent)] text-white font-medium'
+                        : 'text-[var(--p-text)] hover:bg-[var(--p-panel-hover)]'
                     }`}
                   >
                     {cat}
@@ -291,9 +294,9 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
             </div>
 
             <div className="flex flex-col">
-              <div className="font-semibold text-[#334155] mb-0.5">Sub-category:</div>
+              <div className="font-semibold text-[var(--p-text)] mb-0.5">Sub-category:</div>
               <div
-                className="bg-white border border-[#8c929d] h-[72px] overflow-y-auto p-0.5"
+                className="bg-[var(--p-panel)] border border-[var(--p-border)] h-[72px] overflow-y-auto p-0.5"
                 role="listbox"
                 aria-label="Device Sub-categories"
               >
@@ -306,8 +309,8 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
                     onClick={() => setSelectedSubCategory(sub)}
                     className={`w-full text-left px-1.5 py-0.5 text-[10.5px] truncate ${
                       selectedSubCategory === sub
-                        ? 'bg-[#2563eb] text-white font-medium'
-                        : 'text-[#111827] hover:bg-[#e5eefb]'
+                        ? 'bg-[var(--p-accent)] text-white font-medium'
+                        : 'text-[var(--p-text)] hover:bg-[var(--p-panel-hover)]'
                     }`}
                   >
                     {sub}
@@ -317,9 +320,9 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
             </div>
 
             <div className="flex flex-col">
-              <div className="font-semibold text-[#334155] mb-0.5">Manufacturer:</div>
+              <div className="font-semibold text-[var(--p-text)] mb-0.5">Manufacturer:</div>
               <div
-                className="bg-white border border-[#8c929d] h-[64px] overflow-y-auto p-0.5"
+                className="bg-[var(--p-panel)] border border-[var(--p-border)] h-[64px] overflow-y-auto p-0.5"
                 role="listbox"
                 aria-label="Manufacturers"
               >
@@ -332,8 +335,8 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
                     onClick={() => setSelectedManufacturer(mf)}
                     className={`w-full text-left px-1.5 py-0.5 text-[10.5px] truncate ${
                       selectedManufacturer === mf
-                        ? 'bg-[#2563eb] text-white font-medium'
-                        : 'text-[#111827] hover:bg-[#e5eefb]'
+                        ? 'bg-[var(--p-accent)] text-white font-medium'
+                        : 'text-[var(--p-text)] hover:bg-[var(--p-panel-hover)]'
                     }`}
                   >
                     {mf}
@@ -346,22 +349,22 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
           {/* Middle Column: Results Table */}
           <div className="col-span-5 flex flex-col">
             <div className="flex items-center justify-between mb-1">
-              <span className="font-semibold text-[#334155]">Results ({filteredDevices.length}):</span>
-              <span className="text-[10px] text-[#64748b]">Double-click to add</span>
+              <span className="font-semibold text-[var(--p-text)]">Results ({filteredDevices.length}):</span>
+              <span className="text-[10px] text-[var(--p-text-muted)]">Double-click to add</span>
             </div>
-            <div className="bg-white border border-[#8c929d] h-[396px] overflow-y-auto">
+            <div className="bg-[var(--p-panel)] border border-[var(--p-border)] h-[396px] overflow-y-auto">
               <table className="w-full table-fixed border-collapse text-[11px]">
-                <thead className="bg-[#e2e5eb] sticky top-0 border-b border-[#9da3ae] text-[#1e293b]">
+                <thead className="bg-[var(--p-chrome-alt)] sticky top-0 border-b border-[var(--p-border)] text-[var(--p-text)]">
                   <tr>
-                    <th className="w-[105px] text-left px-2 py-1 font-semibold border-r border-[#cbd5e1]">Device</th>
-                    <th className="w-[64px] text-left px-2 py-1 font-semibold border-r border-[#cbd5e1]">Lib</th>
+                    <th className="w-[105px] text-left px-2 py-1 font-semibold border-r border-[var(--p-border-soft)]">Device</th>
+                    <th className="w-[64px] text-left px-2 py-1 font-semibold border-r border-[var(--p-border-soft)]">Lib</th>
                     <th className="text-left px-2 py-1 font-semibold">Description</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredDevices.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="px-3 py-6 text-center text-[#64748b]">
+                      <td colSpan={3} className="px-3 py-6 text-center text-[var(--p-text-muted)]">
                         No matching devices found for &ldquo;{keywords}&rdquo;.
                       </td>
                     </tr>
@@ -373,8 +376,8 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
                           key={d.type}
                           onClick={() => setSelectedType(d.type)}
                           onDoubleClick={() => handleConfirm(d.type)}
-                          className={`cursor-pointer border-b border-[#f1f5f9] ${
-                            active ? 'bg-[#2563eb] text-white' : 'hover:bg-[#eff6ff] text-[#111827]'
+                          className={`cursor-pointer border-b border-[var(--p-border-soft)] ${
+                            active ? 'bg-[var(--p-accent)] text-white' : 'hover:bg-[var(--p-panel-hover)] text-[var(--p-text)]'
                           }`}
                         >
                           <td className="px-2 py-1 font-mono-tabular font-semibold truncate">
@@ -394,13 +397,16 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
           {/* Right Column: Schematic Model & PCB Preview */}
           <div className="col-span-4 flex flex-col gap-2">
             <div>
-              <div className="font-semibold text-[#334155] mb-1">
+              <div className="font-semibold text-[var(--p-text)] mb-1">
                 {selectedDevice ? `${selectedDevice.name} Preview:` : 'Schematic Preview:'}
               </div>
-              <div className="bg-[#f8f7eb] border border-[#8c929d] h-[196px] flex flex-col overflow-hidden">
+              <div
+                style={{ backgroundColor: theme.canvas.sheetBg }}
+                className="border border-[var(--p-border)] h-[196px] flex flex-col overflow-hidden"
+              >
                 {selectedDevice ? (
                   <>
-                    <div className="px-2 py-0.5 bg-[#e6e5d5] border-b border-[#c5c4b0] text-[10px] font-mono text-[#1e293b] truncate">
+                    <div className="px-2 py-0.5 bg-[var(--p-chrome-alt)] border-b border-[var(--p-border-soft)] text-[10px] font-mono text-[var(--p-text)] truncate">
                       Schematic Model [{selectedDevice.type}.MDF]
                     </div>
                     <div className="flex-1 p-2 flex items-center justify-center min-h-0">
@@ -408,7 +414,7 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
                     </div>
                   </>
                 ) : (
-                  <div className="flex-1 flex items-center justify-center text-[#64748b]">
+                  <div className="flex-1 flex items-center justify-center text-[var(--p-text-muted)]">
                     No device selected
                   </div>
                 )}
@@ -416,8 +422,8 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
             </div>
 
             <div>
-              <div className="font-semibold text-[#334155] mb-1">PCB Preview:</div>
-              <div className="bg-[#041c0f] border border-[#8c929d] h-[112px] overflow-hidden">
+              <div className="font-semibold text-[var(--p-text)] mb-1">PCB Preview:</div>
+              <div className="bg-[#041c0f] border border-[var(--p-border)] h-[112px] overflow-hidden">
                 {selectedDevice ? (
                   <PcbPreviewSvg device={selectedDevice} />
                 ) : (
@@ -428,21 +434,23 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
               </div>
             </div>
 
-            <div className="bg-white border border-[#8c929d] px-2 py-1.5 flex-1 flex flex-col justify-between">
+            <div className="bg-[var(--p-panel)] border border-[var(--p-border)] px-2 py-1.5 flex-1 flex flex-col justify-between">
               {selectedDevice ? (
                 <div className="space-y-0.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono-tabular font-bold text-[#000080] truncate">{selectedDevice.name}</span>
-                    <span className="text-[10px] font-mono text-[#475569] shrink-0">
+                    <span className={`font-mono-tabular font-bold truncate ${isDark ? 'text-sky-400' : 'text-[#000080]'}`}>
+                      {selectedDevice.name}
+                    </span>
+                    <span className="text-[10px] font-mono text-[var(--p-text-muted)] shrink-0">
                       {getPcbPackageName(selectedDevice)}
                     </span>
                   </div>
-                  <div className="text-[10px] text-[#334155] leading-snug line-clamp-2">
+                  <div className="text-[10px] text-[var(--p-text)] leading-snug line-clamp-2">
                     {selectedDevice.description}
                   </div>
-                  <div className="text-[10px] text-[#64748b] pt-0.5 border-t border-[#e2e8f0]">
+                  <div className="text-[10px] text-[var(--p-text-muted)] pt-0.5 border-t border-[var(--p-border-soft)]">
                     {getManufacturer(selectedDevice)} · Pins:{' '}
-                    <span className="font-mono-tabular font-medium text-[#0f172a]">{selectedDevice.pins.length}</span>
+                    <span className="font-mono-tabular font-medium text-[var(--p-text)]">{selectedDevice.pins.length}</span>
                   </div>
                 </div>
               ) : null}
@@ -451,19 +459,19 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-3 py-2 bg-[#dfe2e8] border-t border-[#9da3ae] flex items-center justify-end gap-2">
+        <div className="px-3 py-2 bg-[var(--p-chrome-alt)] border-t border-[var(--p-border)] flex items-center justify-end gap-2">
           <button
             type="button"
             disabled={!selectedDevice}
             onClick={() => handleConfirm()}
-            className="px-5 py-1 bg-[#f8fafc] border border-[#64748b] hover:bg-[#dce7f7] hover:border-[#2563eb] text-[11px] font-medium text-[#0f172a] disabled:opacity-50"
+            className="px-5 py-1 bg-[var(--p-panel-subtle)] border border-[var(--p-border)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] text-[11px] font-medium text-[var(--p-text)] disabled:opacity-50"
           >
             OK
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1 bg-[#f8fafc] border border-[#8c929d] hover:bg-[#e2e8f0] text-[11px] text-[#1e293b]"
+            className="px-4 py-1 bg-[var(--p-panel-subtle)] border border-[var(--p-border)] hover:bg-[var(--p-panel-hover)] text-[11px] text-[var(--p-text)]"
           >
             Cancel
           </button>

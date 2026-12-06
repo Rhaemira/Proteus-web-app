@@ -1847,12 +1847,12 @@ function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): Schema
   const p = isAnode ? 'b2a' : 'b2b';
 
   const components: SchematicProject['components'] = [
-    // BCD Inputs A (MSB) .. D (LSB)
+    // BCD Inputs A (LSB, weight 1) .. D (MSB, weight 8) matching 74LS47 / Proteus videos
     {
       id: `${p}-a`,
       deviceType: 'LOGICSTATE',
       reference: 'A',
-      value: 'A (8)',
+      value: 'A (1)',
       x: -4700,
       y: -2400,
       rotation: 0,
@@ -1864,7 +1864,7 @@ function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): Schema
       id: `${p}-b`,
       deviceType: 'LOGICSTATE',
       reference: 'B',
-      value: 'B (4)',
+      value: 'B (2)',
       x: -4700,
       y: -1200,
       rotation: 0,
@@ -1876,7 +1876,7 @@ function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): Schema
       id: `${p}-c`,
       deviceType: 'LOGICSTATE',
       reference: 'C',
-      value: 'C (2)',
+      value: 'C (4)',
       x: -4700,
       y: 0,
       rotation: 0,
@@ -1888,7 +1888,7 @@ function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): Schema
       id: `${p}-d`,
       deviceType: 'LOGICSTATE',
       reference: 'D',
-      value: 'D (1)',
+      value: 'D (8)',
       x: -4700,
       y: 1200,
       rotation: 0,
@@ -1898,10 +1898,10 @@ function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): Schema
     },
   ];
 
-  // Input NOT gates
-  if (isAnode) {
-    components.push({
-      id: `${p}-na`,
+  // Input NOT gates: !A (nX0), !B (nX1), !C (nX2), plus !D (nX3) for Anode
+  components.push(
+    {
+      id: `${p}-nx0`,
       deviceType: 'NOT',
       reference: 'U1',
       value: 'NOT',
@@ -1910,13 +1910,12 @@ function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): Schema
       rotation: 0,
       mirrorX: false,
       mirrorY: false,
-    });
-  }
-  components.push(
+      hideValue: !isAnode,
+    },
     {
-      id: `${p}-nb`,
+      id: `${p}-nx1`,
       deviceType: 'NOT',
-      reference: isAnode ? 'U2' : 'U1',
+      reference: 'U2',
       value: 'NOT',
       x: -3500,
       y: -1200,
@@ -1926,9 +1925,9 @@ function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): Schema
       hideValue: !isAnode,
     },
     {
-      id: `${p}-nc`,
+      id: `${p}-nx2`,
       deviceType: 'NOT',
-      reference: isAnode ? 'U3' : 'U2',
+      reference: 'U3',
       value: 'NOT',
       x: -3500,
       y: 0,
@@ -1936,33 +1935,34 @@ function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): Schema
       mirrorX: false,
       mirrorY: false,
       hideValue: !isAnode,
-    },
-    {
-      id: `${p}-nd`,
+    }
+  );
+  if (isAnode) {
+    components.push({
+      id: `${p}-nx3`,
       deviceType: 'NOT',
-      reference: isAnode ? 'U4' : 'U3',
+      reference: 'U4',
       value: 'NOT',
       x: -3500,
       y: 1200,
       rotation: 0,
       mirrorX: false,
       mirrorY: false,
-      hideValue: !isAnode,
-    }
-  );
+    });
+  }
 
-  // AND product terms (600-unit vertical pitch so reference & value labels never touch)
+  // AND product terms (X0=A, X1=B, X2=C, X3=D; 600-unit vertical pitch)
   const andDefs: Array<{ id: string; ref: string; x: number; y: number }> = [
-    ...(isAnode ? [{ id: `${p}-and-nab`, ref: 'U5', x: -2100, y: -2400 }] : []),
-    { id: `${p}-and-bd`, ref: isAnode ? 'U6' : 'U4', x: -2100, y: -1800 },
-    { id: `${p}-and-nbnd`, ref: isAnode ? 'U7' : 'U5', x: -2100, y: -1200 },
-    { id: `${p}-and-ncnd`, ref: isAnode ? 'U8' : 'U6', x: -2100, y: -600 },
-    { id: `${p}-and-cd`, ref: isAnode ? 'U9' : 'U7', x: -2100, y: 0 },
-    { id: `${p}-and-cnd`, ref: isAnode ? 'U10' : 'U8', x: -2100, y: 600 },
-    { id: `${p}-and-nbc`, ref: isAnode ? 'U11' : 'U9', x: -2100, y: 1200 },
-    { id: `${p}-and-bnc`, ref: isAnode ? 'U12' : 'U10', x: -2100, y: 1800 },
-    { id: `${p}-and-bnd`, ref: isAnode ? 'U17' : 'U11', x: -2100, y: 2400 },
-    { id: `${p}-and-bncd`, ref: isAnode ? 'U32' : 'U12', x: -2100, y: 3000 },
+    ...(isAnode ? [{ id: `${p}-and-nx3x2`, ref: 'U5', x: -2100, y: -2400 }] : []),
+    { id: `${p}-and-x2x0`, ref: isAnode ? 'U6' : 'U4', x: -2100, y: -1800 },
+    { id: `${p}-and-nx2nx0`, ref: isAnode ? 'U7' : 'U5', x: -2100, y: -1200 },
+    { id: `${p}-and-nx1nx0`, ref: isAnode ? 'U8' : 'U6', x: -2100, y: -600 },
+    { id: `${p}-and-x1x0`, ref: isAnode ? 'U9' : 'U7', x: -2100, y: 0 },
+    { id: `${p}-and-x1nx0`, ref: isAnode ? 'U10' : 'U8', x: -2100, y: 600 },
+    { id: `${p}-and-nx2x1`, ref: isAnode ? 'U11' : 'U9', x: -2100, y: 1200 },
+    { id: `${p}-and-x2nx1`, ref: isAnode ? 'U12' : 'U10', x: -2100, y: 1800 },
+    { id: `${p}-and-x2nx0`, ref: isAnode ? 'U17' : 'U11', x: -2100, y: 2400 },
+    { id: `${p}-and-x2nx1x0`, ref: isAnode ? 'U32' : 'U12', x: -2100, y: 3000 },
   ];
   for (const g of andDefs) {
     components.push({
@@ -2102,127 +2102,133 @@ function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): Schema
     junctions.push({ id: `${p}-j${juncIdx++}`, x, y });
   };
 
-  // Left vertical input & inverted trunks
+  // Left vertical input & inverted trunks (X0=A, X1=B, X2=C, X3=D)
   const LEFT_X: Record<string, number> = {
-    A: -4300,
-    B: -4200,
-    C: -4100,
-    D: -4000,
-    nA: -3000,
-    nB: -2900,
-    nC: -2800,
-    nD: -2700,
+    X0: -4300,
+    X1: -4200,
+    X2: -4100,
+    X3: -4000,
+    nX0: -3000,
+    nX1: -2900,
+    nX2: -2800,
+    nX3: -2700,
   };
 
   const BUS_X: Record<string, number> = {
-    A: -1400,
-    B: -1300,
-    C: -1200,
-    D: -1100,
-    nB: -1000,
-    nC: -900,
-    nD: -800,
-    nAB: -700,
-    BD: -600,
-    nBnD: -500,
-    nCnD: -400,
-    CD: -300,
-    CnD: -200,
-    nBC: -100,
-    BnC: 0,
-    BnD: 100,
-    BnCD: 200,
+    X3: -1400,
+    X2: -1300,
+    X1: -1200,
+    X0: -1100,
+    nX2: -1000,
+    nX1: -900,
+    nX0: -800,
+    nX3X2: -700,
+    X2X0: -600,
+    nX2nX0: -500,
+    nX1nX0: -400,
+    X1X0: -300,
+    X1nX0: -200,
+    nX2X1: -100,
+    X2nX1: 0,
+    X2nX0: 100,
+    X2nX1X0: 200,
   };
   const FEED_Y: Record<string, number> = {
-    A: -2800,
-    B: -2900,
-    C: -3000,
-    D: -3100,
-    nB: -3200,
-    nC: -3300,
-    nD: -3400,
-    nAB: -2400,
-    BD: -1800,
-    nBnD: -1200,
-    nCnD: -600,
-    CD: 0,
-    CnD: 600,
-    nBC: 1200,
-    BnC: 1800,
-    BnD: 2400,
-    BnCD: 3000,
+    X3: -2800,
+    X2: -2900,
+    X1: -3000,
+    X0: -3100,
+    nX2: -3200,
+    nX1: -3300,
+    nX0: -3400,
+    nX3X2: -2400,
+    X2X0: -1800,
+    nX2nX0: -1200,
+    nX1nX0: -600,
+    X1X0: 0,
+    X1nX0: 600,
+    nX2X1: 1200,
+    X2nX1: 1800,
+    X2nX0: 2400,
+    X2nX1X0: 3000,
   };
 
-  // Connect input pins to input vertical trunks & top bus feeds
-  if (isAnode) {
-    addWire([{ x: -4400, y: -2400 }, { x: -3900, y: -2400 }]);
-    addJunc(-4300, -2400);
-  } else {
-    addWire([{ x: -4400, y: -2400 }, { x: -4300, y: -2400 }]);
-  }
-  addWire([{ x: -4300, y: -2400 }, { x: -4300, y: FEED_Y.A }, { x: BUS_X.A, y: FEED_Y.A }]);
+  // Connect input pins A(X0), B(X1), C(X2), D(X3) to NOT gates, vertical trunks & top bus feeds
+  addWire([{ x: -4400, y: -2400 }, { x: -3900, y: -2400 }]);
+  addJunc(LEFT_X.X0, -2400);
+  addWire([{ x: LEFT_X.X0, y: FEED_Y.X0 }, { x: LEFT_X.X0, y: 3100 }]);
+  addWire([{ x: LEFT_X.X0, y: FEED_Y.X0 }, { x: BUS_X.X0, y: FEED_Y.X0 }]);
 
   addWire([{ x: -4400, y: -1200 }, { x: -3900, y: -1200 }]);
-  addJunc(-4200, -1200);
-  addWire([{ x: -4200, y: FEED_Y.B }, { x: -4200, y: 2300 }]);
-  addWire([{ x: -4200, y: FEED_Y.B }, { x: BUS_X.B, y: FEED_Y.B }]);
+  addJunc(LEFT_X.X1, -1200);
+  addWire([{ x: LEFT_X.X1, y: FEED_Y.X1 }, { x: LEFT_X.X1, y: 1300 }]);
+  addWire([{ x: LEFT_X.X1, y: FEED_Y.X1 }, { x: BUS_X.X1, y: FEED_Y.X1 }]);
 
   addWire([{ x: -4400, y: 0 }, { x: -3900, y: 0 }]);
-  addJunc(-4100, 0);
-  addWire([{ x: -4100, y: FEED_Y.C }, { x: -4100, y: 1300 }]);
-  addWire([{ x: -4100, y: FEED_Y.C }, { x: BUS_X.C, y: FEED_Y.C }]);
+  addJunc(LEFT_X.X2, 0);
+  addWire([{ x: LEFT_X.X2, y: FEED_Y.X2 }, { x: LEFT_X.X2, y: 2300 }]);
+  addWire([{ x: LEFT_X.X2, y: FEED_Y.X2 }, { x: BUS_X.X2, y: FEED_Y.X2 }]);
 
-  addWire([{ x: -4400, y: 1200 }, { x: -3900, y: 1200 }]);
-  addJunc(-4000, 1200);
-  addWire([{ x: -4000, y: FEED_Y.D }, { x: -4000, y: 3100 }]);
-  addWire([{ x: -4000, y: FEED_Y.D }, { x: BUS_X.D, y: FEED_Y.D }]);
-
-  // Inverted trunks
   if (isAnode) {
-    addWire([{ x: -3100, y: -2400 }, { x: -3000, y: -2400 }, { x: -3000, y: -2500 }, { x: -2500, y: -2500 }]);
-    addWire([{ x: LEFT_X.B, y: -2300 }, { x: -2500, y: -2300 }]);
-    addJunc(LEFT_X.B, -2300);
+    addWire([{ x: -4400, y: 1200 }, { x: -3900, y: 1200 }]);
+    addJunc(LEFT_X.X3, 1200);
+  } else {
+    addWire([{ x: -4400, y: 1200 }, { x: LEFT_X.X3, y: 1200 }]);
   }
-  addWire([{ x: -3100, y: -1200 }, { x: -2900, y: -1200 }]);
-  addJunc(-2900, -1200);
-  addWire([{ x: -2900, y: FEED_Y.nB }, { x: -2900, y: 1100 }]);
-  addWire([{ x: -2900, y: FEED_Y.nB }, { x: BUS_X.nB, y: FEED_Y.nB }]);
+  addWire([{ x: LEFT_X.X3, y: 1200 }, { x: LEFT_X.X3, y: FEED_Y.X3 }, { x: BUS_X.X3, y: FEED_Y.X3 }]);
 
-  addWire([{ x: -3100, y: 0 }, { x: -2800, y: 0 }]);
-  addJunc(-2800, 0);
-  addWire([{ x: -2800, y: FEED_Y.nC }, { x: -2800, y: 1900 }]);
-  addWire([{ x: -2800, y: FEED_Y.nC }, { x: BUS_X.nC, y: FEED_Y.nC }]);
+  // Inverted trunks (nX0=!A, nX1=!B, nX2=!C, and nX3=!D for Anode)
+  addWire([{ x: -3100, y: -2400 }, { x: LEFT_X.nX0, y: -2400 }]);
+  addJunc(LEFT_X.nX0, -2400);
+  addWire([{ x: LEFT_X.nX0, y: FEED_Y.nX0 }, { x: LEFT_X.nX0, y: 2500 }]);
+  addWire([{ x: LEFT_X.nX0, y: FEED_Y.nX0 }, { x: BUS_X.nX0, y: FEED_Y.nX0 }]);
 
-  addWire([{ x: -3100, y: 1200 }, { x: -2700, y: 1200 }]);
-  addJunc(-2700, 1200);
-  addWire([{ x: -2700, y: FEED_Y.nD }, { x: -2700, y: 2500 }]);
-  addWire([{ x: -2700, y: FEED_Y.nD }, { x: BUS_X.nD, y: FEED_Y.nD }]);
+  addWire([{ x: -3100, y: -1200 }, { x: LEFT_X.nX1, y: -1200 }]);
+  addJunc(LEFT_X.nX1, -1200);
+  addWire([{ x: LEFT_X.nX1, y: FEED_Y.nX1 }, { x: LEFT_X.nX1, y: 1900 }]);
+  addWire([{ x: LEFT_X.nX1, y: FEED_Y.nX1 }, { x: BUS_X.nX1, y: FEED_Y.nX1 }]);
+
+  addWire([{ x: -3100, y: 0 }, { x: LEFT_X.nX2, y: 0 }]);
+  addJunc(LEFT_X.nX2, 0);
+  addWire([{ x: LEFT_X.nX2, y: FEED_Y.nX2 }, { x: LEFT_X.nX2, y: 1100 }]);
+  addWire([{ x: LEFT_X.nX2, y: FEED_Y.nX2 }, { x: BUS_X.nX2, y: FEED_Y.nX2 }]);
+
+  if (isAnode) {
+    addWire([
+      { x: -3100, y: 1200 },
+      { x: LEFT_X.nX3, y: 1200 },
+      { x: LEFT_X.nX3, y: -2500 },
+      { x: -2500, y: -2500 },
+    ]);
+    addWire([{ x: LEFT_X.X2, y: -2300 }, { x: -2500, y: -2300 }]);
+    addJunc(LEFT_X.X2, -2300);
+  }
 
   // Left AND taps (all on unique ODD y-coordinates!)
   const andInputTaps: Array<{ sig: keyof typeof LEFT_X; y: number }> = [
-    { sig: 'B', y: -1900 },
-    { sig: 'D', y: -1700 },
-    { sig: 'nB', y: -1300 },
-    { sig: 'nD', y: -1100 },
-    { sig: 'nC', y: -700 },
-    { sig: 'nD', y: -500 },
-    { sig: 'C', y: -100 },
-    { sig: 'D', y: 100 },
-    { sig: 'C', y: 500 },
-    { sig: 'nD', y: 700 },
-    { sig: 'nB', y: 1100 },
-    { sig: 'C', y: 1300 },
-    { sig: 'B', y: 1700 },
-    { sig: 'nC', y: 1900 },
-    { sig: 'B', y: 2300 },
-    { sig: 'nD', y: 2500 },
-    { sig: 'D', y: 3100 },
+    { sig: 'X2', y: -1900 },
+    { sig: 'X0', y: -1700 },
+    { sig: 'nX2', y: -1300 },
+    { sig: 'nX0', y: -1100 },
+    { sig: 'nX1', y: -700 },
+    { sig: 'nX0', y: -500 },
+    { sig: 'X1', y: -100 },
+    { sig: 'X0', y: 100 },
+    { sig: 'X1', y: 500 },
+    { sig: 'nX0', y: 700 },
+    { sig: 'nX2', y: 1100 },
+    { sig: 'X1', y: 1300 },
+    { sig: 'X2', y: 1700 },
+    { sig: 'nX1', y: 1900 },
+    { sig: 'X2', y: 2300 },
+    { sig: 'nX0', y: 2500 },
+    { sig: 'X0', y: 3100 },
   ];
   for (const tap of andInputTaps) {
     addWire([{ x: LEFT_X[tap.sig], y: tap.y }, { x: -2500, y: tap.y }]);
     addJunc(LEFT_X[tap.sig], tap.y);
   }
-  // Cascaded B.!C.D AND gate at (-2100, 3000) receives BnC from (-1700, 1800)
+  // Cascaded X2.!X1.X0 AND gate at (-2100, 3000) receives X2nX1 from (-1700, 1800)
   addJunc(-1600, 1800);
   addWire([
     { x: -1600, y: 1800 },
@@ -2234,45 +2240,45 @@ function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): Schema
 
   // Connect AND outputs into central bus columns
   if (isAnode) {
-    addWire([{ x: -1700, y: -2400 }, { x: BUS_X.nAB, y: -2400 }]);
+    addWire([{ x: -1700, y: -2400 }, { x: BUS_X.nX3X2, y: -2400 }]);
   }
-  addWire([{ x: -1700, y: -1800 }, { x: BUS_X.BD, y: -1800 }]);
-  addWire([{ x: -1700, y: -1200 }, { x: BUS_X.nBnD, y: -1200 }]);
-  addWire([{ x: -1700, y: -600 }, { x: BUS_X.nCnD, y: -600 }]);
-  addWire([{ x: -1700, y: 0 }, { x: BUS_X.CD, y: 0 }]);
-  addWire([{ x: -1700, y: 600 }, { x: BUS_X.CnD, y: 600 }]);
-  addWire([{ x: -1700, y: 1200 }, { x: BUS_X.nBC, y: 1200 }]);
-  addWire([{ x: -1700, y: 1800 }, { x: BUS_X.BnC, y: 1800 }]);
-  addWire([{ x: -1700, y: 2400 }, { x: BUS_X.BnD, y: 2400 }]);
-  addWire([{ x: -1700, y: 3000 }, { x: BUS_X.BnCD, y: 3000 }]);
+  addWire([{ x: -1700, y: -1800 }, { x: BUS_X.X2X0, y: -1800 }]);
+  addWire([{ x: -1700, y: -1200 }, { x: BUS_X.nX2nX0, y: -1200 }]);
+  addWire([{ x: -1700, y: -600 }, { x: BUS_X.nX1nX0, y: -600 }]);
+  addWire([{ x: -1700, y: 0 }, { x: BUS_X.X1X0, y: 0 }]);
+  addWire([{ x: -1700, y: 600 }, { x: BUS_X.X1nX0, y: 600 }]);
+  addWire([{ x: -1700, y: 1200 }, { x: BUS_X.nX2X1, y: 1200 }]);
+  addWire([{ x: -1700, y: 1800 }, { x: BUS_X.X2nX1, y: 1800 }]);
+  addWire([{ x: -1700, y: 2400 }, { x: BUS_X.X2nX0, y: 2400 }]);
+  addWire([{ x: -1700, y: 3000 }, { x: BUS_X.X2nX1X0, y: 3000 }]);
 
   // OR taps from central bus columns (every tap y is a unique ODD hundred!)
   const orTaps: Array<{ sig: string; targetX: number; y: number }> = [
-    { sig: 'A', targetX: 300, y: -2500 },
-    { sig: 'C', targetX: 300, y: -2300 },
-    { sig: 'BD', targetX: 300, y: -1900 },
-    { sig: 'nBnD', targetX: 300, y: -1700 },
-    { sig: 'nB', targetX: 1200, y: -1500 },
-    { sig: 'nCnD', targetX: 300, y: -1300 },
-    { sig: 'CD', targetX: 300, y: -1100 },
-    { sig: 'D', targetX: 1200, y: -900 },
-    { sig: isAnode ? 'nAB' : 'B', targetX: 300, y: -700 },
-    { sig: 'nC', targetX: 300, y: -500 },
-    { sig: 'nBnD', targetX: 300, y: -100 },
-    { sig: 'nBC', targetX: 300, y: 100 },
-    { sig: 'A', targetX: 2100, y: 300 },
-    { sig: 'CnD', targetX: 300, y: 500 },
-    { sig: 'BnCD', targetX: 300, y: 700 },
-    { sig: 'nBnD', targetX: 2100, y: 900 },
-    { sig: 'A', targetX: 300, y: 1100 },
-    { sig: 'nCnD', targetX: 300, y: 1300 },
-    { sig: 'CnD', targetX: 2100, y: 1500 },
-    { sig: 'BnC', targetX: 300, y: 1700 },
-    { sig: 'BnD', targetX: 300, y: 1900 },
-    { sig: 'A', targetX: 300, y: 2300 },
-    { sig: 'nBC', targetX: 300, y: 2500 },
-    { sig: 'BnC', targetX: 300, y: 2900 },
-    { sig: 'CnD', targetX: 300, y: 3100 },
+    { sig: 'X3', targetX: 300, y: -2500 },
+    { sig: 'X1', targetX: 300, y: -2300 },
+    { sig: 'X2X0', targetX: 300, y: -1900 },
+    { sig: 'nX2nX0', targetX: 300, y: -1700 },
+    { sig: 'nX2', targetX: 1200, y: -1500 },
+    { sig: 'nX1nX0', targetX: 300, y: -1300 },
+    { sig: 'X1X0', targetX: 300, y: -1100 },
+    { sig: 'X0', targetX: 1200, y: -900 },
+    { sig: isAnode ? 'nX3X2' : 'X2', targetX: 300, y: -700 },
+    { sig: 'nX1', targetX: 300, y: -500 },
+    { sig: 'nX2nX0', targetX: 300, y: -100 },
+    { sig: 'nX2X1', targetX: 300, y: 100 },
+    { sig: 'X3', targetX: 2100, y: 300 },
+    { sig: 'X1nX0', targetX: 300, y: 500 },
+    { sig: 'X2nX1X0', targetX: 300, y: 700 },
+    { sig: 'nX2nX0', targetX: 2100, y: 900 },
+    { sig: 'X3', targetX: 300, y: 1100 },
+    { sig: 'nX1nX0', targetX: 300, y: 1300 },
+    { sig: 'X1nX0', targetX: 2100, y: 1500 },
+    { sig: 'X2nX1', targetX: 300, y: 1700 },
+    { sig: 'X2nX0', targetX: 300, y: 1900 },
+    { sig: 'X3', targetX: 300, y: 2300 },
+    { sig: 'nX2X1', targetX: 300, y: 2500 },
+    { sig: 'X2nX1', targetX: 300, y: 2900 },
+    { sig: 'X1nX0', targetX: 300, y: 3100 },
   ];
 
   const sigTapYs = new Map<string, number[]>();
@@ -2291,7 +2297,7 @@ function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): Schema
     }
     for (const ty of ys) {
       const tap = orTaps.find((o) => o.sig === sig && o.y === ty)!;
-      if (sig === 'CnD' && ty === 1500) {
+      if (sig === 'X1nX0' && ty === 1500) {
         addWire([
           { x: bx, y: 1500 },
           { x: 2100, y: 1500 },
@@ -2387,6 +2393,240 @@ function createBcd7SegDecoderProject(mode: 'cathode-blue' | 'anode-red'): Schema
 export const BCD_7SEG_CATHODE_BLUE_SAMPLE: SchematicProject = createBcd7SegDecoderProject('cathode-blue');
 export const BCD_7SEG_ANODE_RED_SAMPLE: SchematicProject = createBcd7SegDecoderProject('anode-red');
 
+function createBcdAdderLab5Project(): SchematicProject {
+  const p = 'bcd5';
+
+  const components: SchematicProject['components'] = [
+    // Top Operand A (default 6 = 0110 -> SW1 closed=0, SW2 open=1, SW3 open=1, SW4 closed=0)
+    { id: `${p}-vcc-a`, deviceType: 'POWER', reference: 'VCC1', value: '+5V', x: -3400, y: -2700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-r1`, deviceType: 'RES', reference: 'R1', value: '10k', x: -3900, y: -2000, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: `${p}-r2`, deviceType: 'RES', reference: 'R2', value: '10k', x: -3600, y: -2000, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: `${p}-r3`, deviceType: 'RES', reference: 'R3', value: '10k', x: -3300, y: -2000, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: `${p}-r4`, deviceType: 'RES', reference: 'R4', value: '10k', x: -3000, y: -2000, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: `${p}-sw1`, deviceType: 'SWITCH', reference: 'SW1', value: 'A1', x: -4400, y: -1400, rotation: 0, mirrorX: false, mirrorY: false, hideValue: true, state: { closed: true } },
+    { id: `${p}-sw2`, deviceType: 'SWITCH', reference: 'SW2', value: 'A2', x: -4400, y: -1100, rotation: 0, mirrorX: false, mirrorY: false, hideValue: true, state: { closed: false } },
+    { id: `${p}-sw3`, deviceType: 'SWITCH', reference: 'SW3', value: 'A3', x: -4400, y: -800, rotation: 0, mirrorX: false, mirrorY: false, hideValue: true, state: { closed: false } },
+    { id: `${p}-sw4`, deviceType: 'SWITCH', reference: 'SW4', value: 'A4', x: -4400, y: -500, rotation: 0, mirrorX: false, mirrorY: false, hideValue: true, state: { closed: true } },
+    { id: `${p}-gnd-a`, deviceType: 'GROUND', reference: 'GND1', value: 'GND', x: -4700, y: -100, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // Bottom Operand B (default 7 = 0111 -> SW5 open=1, SW6 open=1, SW7 open=1, SW8 closed=0)
+    { id: `${p}-vcc-b`, deviceType: 'POWER', reference: 'VCC2', value: '+5V', x: -3400, y: 200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-r5`, deviceType: 'RES', reference: 'R5', value: '10k', x: -3900, y: 900, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: `${p}-r6`, deviceType: 'RES', reference: 'R6', value: '10k', x: -3600, y: 900, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: `${p}-r7`, deviceType: 'RES', reference: 'R7', value: '10k', x: -3300, y: 900, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: `${p}-r8`, deviceType: 'RES', reference: 'R8', value: '10k', x: -3000, y: 900, rotation: 90, mirrorX: false, mirrorY: false },
+    { id: `${p}-sw5`, deviceType: 'SWITCH', reference: 'SW5', value: 'B1', x: -4400, y: 1500, rotation: 0, mirrorX: false, mirrorY: false, hideValue: true, state: { closed: false } },
+    { id: `${p}-sw6`, deviceType: 'SWITCH', reference: 'SW6', value: 'B2', x: -4400, y: 1800, rotation: 0, mirrorX: false, mirrorY: false, hideValue: true, state: { closed: false } },
+    { id: `${p}-sw7`, deviceType: 'SWITCH', reference: 'SW7', value: 'B3', x: -4400, y: 2100, rotation: 0, mirrorX: false, mirrorY: false, hideValue: true, state: { closed: false } },
+    { id: `${p}-sw8`, deviceType: 'SWITCH', reference: 'SW8', value: 'B4', x: -4400, y: 2400, rotation: 0, mirrorX: false, mirrorY: false, hideValue: true, state: { closed: true } },
+    { id: `${p}-gnd-b`, deviceType: 'GROUND', reference: 'GND2', value: 'GND', x: -4700, y: 2800, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // Left Decoders & Displays (Operand A & B)
+    { id: `${p}-u2`, deviceType: '7447', reference: 'U2', value: '7447', x: -1900, y: -2000, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-ds1`, deviceType: '7SEG-COM-ANODE', reference: 'DS1', value: '7SEG-CA', x: -500, y: -2000, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-vcc-ds1`, deviceType: 'POWER', reference: 'VCC3', value: '+5V', x: -500, y: -3000, rotation: 0, mirrorX: false, mirrorY: false },
+
+    { id: `${p}-u1`, deviceType: '4008', reference: 'U1', value: '4008', x: -1900, y: 200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-gnd-u1`, deviceType: 'GROUND', reference: 'GND3', value: 'GND', x: -2400, y: 1400, rotation: 0, mirrorX: false, mirrorY: false },
+
+    { id: `${p}-u3`, deviceType: '7447', reference: 'U3', value: '7447', x: -1900, y: 2300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-ds2`, deviceType: '7SEG-COM-ANODE', reference: 'DS2', value: '7SEG-CA', x: -500, y: 2300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-vcc-ds2`, deviceType: 'POWER', reference: 'VCC4', value: '+5V', x: -500, y: 1300, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // BCD Correction Logic: C = CO + S4.S3 + S4.S2
+    { id: `${p}-u4`, deviceType: 'AND', reference: 'U4', value: 'AND', x: -200, y: 0, rotation: 0, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: `${p}-u5`, deviceType: 'AND', reference: 'U5', value: 'AND', x: -200, y: 500, rotation: 0, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: `${p}-u6`, deviceType: 'OR_3', reference: 'U6', value: 'OR_3', x: 800, y: 300, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // Second 4008 Adder (+6 correction when C=1)
+    { id: `${p}-u7`, deviceType: '4008', reference: 'U7', value: '4008', x: 2100, y: -200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-gnd-u7`, deviceType: 'GROUND', reference: 'GND4', value: 'GND', x: 1300, y: 900, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // Output Units Display (DS3) & Tens Display (DS4)
+    { id: `${p}-u8`, deviceType: '7447', reference: 'U8', value: '7447', x: 3400, y: -400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-ds3`, deviceType: '7SEG-COM-ANODE', reference: 'DS3', value: '7SEG-CA', x: 4700, y: -400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-vcc-ds3`, deviceType: 'POWER', reference: 'VCC5', value: '+5V', x: 4700, y: -1400, rotation: 0, mirrorX: false, mirrorY: false },
+
+    { id: `${p}-u9`, deviceType: '7447', reference: 'U9', value: '7447', x: 3400, y: 1700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-gnd-u9`, deviceType: 'GROUND', reference: 'GND5', value: 'GND', x: 2600, y: 1900, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-ds4`, deviceType: '7SEG-COM-ANODE', reference: 'DS4', value: '7SEG-CA', x: 4700, y: 1700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: `${p}-vcc-ds4`, deviceType: 'POWER', reference: 'VCC6', value: '+5V', x: 4700, y: 700, rotation: 0, mirrorX: false, mirrorY: false },
+  ];
+
+  const wires: SchematicProject['wires'] = [];
+  const junctions: SchematicProject['junctions'] = [];
+  let wi = 1;
+  let ji = 1;
+  const w = (pts: Array<{ x: number; y: number }>) => wires.push({ id: `${p}-w${wi++}`, points: pts });
+  const j = (x: number, y: number) => junctions.push({ id: `${p}-j${ji++}`, x, y });
+
+  // Operand A pull-ups & switches
+  w([{ x: -3400, y: -2500 }, { x: -3400, y: -2300 }]);
+  w([{ x: -3900, y: -2300 }, { x: -3000, y: -2300 }]);
+  j(-3600, -2300);
+  j(-3400, -2300);
+  j(-3300, -2300);
+  w([{ x: -4700, y: -1400 }, { x: -4700, y: -300 }]);
+  j(-4700, -1100);
+  j(-4700, -800);
+  j(-4700, -500);
+
+  w([{ x: -3900, y: -1700 }, { x: -3900, y: -1400 }]);
+  w([{ x: -3600, y: -1700 }, { x: -3600, y: -1100 }]);
+  w([{ x: -3300, y: -1700 }, { x: -3300, y: -800 }]);
+  w([{ x: -3000, y: -1700 }, { x: -3000, y: -500 }]);
+  j(-3900, -1400);
+  j(-3600, -1100);
+  j(-3300, -800);
+  j(-3000, -500);
+
+  // Operand A lines -> U1.A1..A4 & U2.A..D
+  w([{ x: -4100, y: -1400 }, { x: -2900, y: -1400 }, { x: -2900, y: -600 }, { x: -2500, y: -600 }]);
+  w([{ x: -2900, y: -1400 }, { x: -2900, y: -2600 }, { x: -2500, y: -2600 }]);
+  j(-2900, -1400);
+
+  w([{ x: -4100, y: -1100 }, { x: -2800, y: -1100 }, { x: -2800, y: -400 }, { x: -2500, y: -400 }]);
+  w([{ x: -2800, y: -1100 }, { x: -2800, y: -2400 }, { x: -2500, y: -2400 }]);
+  j(-2800, -1100);
+
+  w([{ x: -4100, y: -800 }, { x: -2700, y: -800 }, { x: -2700, y: -200 }, { x: -2500, y: -200 }]);
+  w([{ x: -2700, y: -800 }, { x: -2700, y: -2200 }, { x: -2500, y: -2200 }]);
+  j(-2700, -800);
+
+  w([{ x: -4100, y: -500 }, { x: -2600, y: -500 }, { x: -2600, y: 0 }, { x: -2500, y: 0 }]);
+  w([{ x: -2600, y: -500 }, { x: -2600, y: -2000 }, { x: -2500, y: -2000 }]);
+  j(-2600, -500);
+
+  // Operand B pull-ups & switches
+  w([{ x: -3400, y: 400 }, { x: -3400, y: 600 }]);
+  w([{ x: -3900, y: 600 }, { x: -3000, y: 600 }]);
+  j(-3600, 600);
+  j(-3400, 600);
+  j(-3300, 600);
+  w([{ x: -4700, y: 1500 }, { x: -4700, y: 2600 }]);
+  j(-4700, 1800);
+  j(-4700, 2100);
+  j(-4700, 2400);
+
+  w([{ x: -3900, y: 1200 }, { x: -3900, y: 1500 }]);
+  w([{ x: -3600, y: 1200 }, { x: -3600, y: 1800 }]);
+  w([{ x: -3300, y: 1200 }, { x: -3300, y: 2100 }]);
+  w([{ x: -3000, y: 1200 }, { x: -3000, y: 2400 }]);
+  j(-3900, 1500);
+  j(-3600, 1800);
+  j(-3300, 2100);
+  j(-3000, 2400);
+
+  // Operand B lines -> U1.B1..B4 & U3.A..D
+  w([{ x: -4100, y: 1500 }, { x: -2900, y: 1500 }, { x: -2900, y: 200 }, { x: -2500, y: 200 }]);
+  w([{ x: -2900, y: 1500 }, { x: -2900, y: 1700 }, { x: -2500, y: 1700 }]);
+  j(-2900, 1500);
+
+  w([{ x: -4100, y: 1800 }, { x: -2800, y: 1800 }, { x: -2800, y: 400 }, { x: -2500, y: 400 }]);
+  w([{ x: -2800, y: 1800 }, { x: -2800, y: 1900 }, { x: -2500, y: 1900 }]);
+  j(-2800, 1800);
+
+  w([{ x: -4100, y: 2100 }, { x: -2500, y: 2100 }]);
+  w([{ x: -2700, y: 2100 }, { x: -2700, y: 600 }, { x: -2500, y: 600 }]);
+  j(-2700, 2100);
+
+  w([{ x: -4100, y: 2400 }, { x: -2600, y: 2400 }, { x: -2600, y: 800 }, { x: -2500, y: 800 }]);
+  w([{ x: -2600, y: 2300 }, { x: -2500, y: 2300 }]);
+  j(-2600, 2300);
+
+  // U1.CI -> GND3
+  w([{ x: -2500, y: 1100 }, { x: -2500, y: 1200 }, { x: -2400, y: 1200 }]);
+
+  // Left displays: U2 -> DS1, U3 -> DS2, plus COM -> +5V
+  for (let idx = 0; idx < 7; idx++) {
+    const dy = -600 + idx * 200;
+    w([{ x: -1300, y: -2000 + dy }, { x: -1100, y: -2000 + dy }]);
+    w([{ x: -1300, y: 2300 + dy }, { x: -1100, y: 2300 + dy }]);
+  }
+
+  // U1.S1..S4 -> U7.A1..A4
+  w([{ x: -1300, y: -600 }, { x: -400, y: -600 }, { x: -400, y: -1000 }, { x: 1500, y: -1000 }]);
+  w([{ x: -1300, y: -400 }, { x: -500, y: -400 }, { x: -500, y: -800 }, { x: 1500, y: -800 }]);
+  w([{ x: -1300, y: -200 }, { x: -600, y: -200 }, { x: -600, y: -600 }, { x: 1500, y: -600 }]);
+  w([{ x: -1300, y: 0 }, { x: -700, y: 0 }, { x: -700, y: -400 }, { x: 1500, y: -400 }]);
+
+  // Correction taps: S4->U4.B, U5.A; S3->U4.A; S2->U5.B
+  w([{ x: -900, y: 0 }, { x: -900, y: 100 }, { x: -600, y: 100 }]);
+  j(-900, 0);
+  w([{ x: -900, y: 100 }, { x: -900, y: 400 }, { x: -600, y: 400 }]);
+  j(-900, 100);
+  w([{ x: -800, y: -200 }, { x: -800, y: -100 }, { x: -600, y: -100 }]);
+  j(-800, -200);
+  w([{ x: -1000, y: -400 }, { x: -1000, y: 600 }, { x: -600, y: 600 }]);
+  j(-1000, -400);
+
+  // U4, U5, U1.CO -> U6 (OR_3)
+  w([{ x: 200, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 400, y: 200 }]);
+  w([{ x: 200, y: 500 }, { x: 300, y: 500 }, { x: 300, y: 300 }, { x: 400, y: 300 }]);
+  w([{ x: -1300, y: 1100 }, { x: 350, y: 1100 }]);
+  // Keep every point on 100th grid
+  wires.pop();
+  w([{ x: -1300, y: 1100 }, { x: 300, y: 1100 }, { x: 300, y: 600 }, { x: 400, y: 600 }, { x: 400, y: 400 }]);
+
+  // U6.Q -> U7.B2, U7.B3 & U9.A
+  w([{ x: 1200, y: 300 }, { x: 1400, y: 300 }, { x: 1400, y: 0 }, { x: 1500, y: 0 }]);
+  w([{ x: 1400, y: 200 }, { x: 1500, y: 200 }]);
+  j(1400, 200);
+  j(1400, 300);
+  w([{ x: 1400, y: 300 }, { x: 1400, y: 1100 }, { x: 2800, y: 1100 }]);
+
+  // GND4 -> U7.B1, U7.B4, U7.CI (critical fix: CI must be grounded!)
+  w([{ x: 1300, y: 700 }, { x: 1500, y: 700 }]);
+  w([{ x: 1300, y: 700 }, { x: 1300, y: -200 }, { x: 1500, y: -200 }]);
+  j(1300, 700);
+  w([{ x: 1300, y: 400 }, { x: 1500, y: 400 }]);
+  j(1300, 400);
+
+  // U7.S1..S4 -> U8.A..D
+  w([{ x: 2700, y: -1000 }, { x: 2800, y: -1000 }]);
+  w([{ x: 2700, y: -800 }, { x: 2800, y: -800 }]);
+  w([{ x: 2700, y: -600 }, { x: 2800, y: -600 }]);
+  w([{ x: 2700, y: -400 }, { x: 2800, y: -400 }]);
+
+  // GND5 -> U9.B, U9.C, U9.D
+  w([{ x: 2600, y: 1700 }, { x: 2800, y: 1700 }]);
+  w([{ x: 2600, y: 1700 }, { x: 2600, y: 1300 }, { x: 2800, y: 1300 }]);
+  j(2600, 1700);
+  w([{ x: 2600, y: 1500 }, { x: 2800, y: 1500 }]);
+  j(2600, 1500);
+
+  // Right displays: U8 -> DS3 (Units), U9 -> DS4 (Tens)
+  for (let idx = 0; idx < 7; idx++) {
+    const dy = -600 + idx * 200;
+    w([{ x: 4000, y: -400 + dy }, { x: 4100, y: -400 + dy }]);
+    w([{ x: 4000, y: 1700 + dy }, { x: 4100, y: 1700 + dy }]);
+  }
+
+  return {
+    version: '8.13',
+    title: 'Lab 5 (Fig 2-54): BCD Adder (4008 + 7447)',
+    author: 'Digital Logic Lab',
+    revision: '2.54',
+    sheetSize: 'A4',
+    components,
+    wires,
+    junctions,
+    wireLabels: [],
+    annotations: [
+      {
+        id: `${p}-note`,
+        x: -4800,
+        y: -3320,
+        text: 'آزمایش ۵ (شکل ۲-۵۴): جمع‌کننده دو رقم BCD با دو آی‌سی 4008، مدار تصحیح (C = K + S4·S3 + S4·S2) و مبدل 7447',
+        fontSize: 13,
+        color: '#000080',
+      },
+    ],
+  };
+}
+
+export const BCD_ADDER_LAB5_SAMPLE: SchematicProject = createBcdAdderLab5Project();
+
 export const BLANK_PROJECT: SchematicProject = {
   version: '8.13',
   title: 'New Schematic',
@@ -2401,6 +2641,12 @@ export const BLANK_PROJECT: SchematicProject = {
 };
 
 export const SAMPLE_CIRCUITS: SampleCircuitEntry[] = [
+  {
+    id: 'bcd-adder-lab5',
+    name: 'آزمایش ۵ (شکل ۲-۵۴): جمع‌کننده BCD با 4008 و 7447',
+    subtitle: '2× 4008 4-Bit Adders + Correction Logic (AND/OR_3) + 4× 7447 & 7SEG-COM-ANODE (6 + 7 = 13)',
+    project: BCD_ADDER_LAB5_SAMPLE,
+  },
   {
     id: 'bcd-7seg-cathode-blue',
     name: 'BCD to 7-Segment Decoder (Common Cathode - Blue)',

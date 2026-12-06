@@ -4,6 +4,7 @@ import { pinKey, stepSimulation } from './logicSim';
 import {
   BCD_7SEG_ANODE_RED_SAMPLE,
   BCD_7SEG_CATHODE_BLUE_SAMPLE,
+  BCD_ADDER_LAB5_SAMPLE,
   BINARY_COUNTER_LAB4_SAMPLE,
   COMPARATOR_7485_7486_SAMPLE,
   COUNTER_7408_PHOTO_SAMPLE,
@@ -453,19 +454,19 @@ const EXPECTED_7SEG: Record<number, number[]> = {
 
 test('BCD to 7-Segment Decoder (Common Cathode Blue) decodes digits 0..9 accurately', () => {
   const proj = cloneProject(BCD_7SEG_CATHODE_BLUE_SAMPLE);
-  // Default input is 0001 -> digit 1, COM grounded (0)
+  // Default input is D=1 (8) -> digit 8, COM grounded (0)
   let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 50);
   assert.equal(snap.pinLevels[pinKey('b2b-ds1', 'COM')], 0);
   assert.deepEqual(
     ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((s) => snap.pinLevels[pinKey('b2b-ds1', s)]),
-    EXPECTED_7SEG[1]
+    EXPECTED_7SEG[8]
   );
 
   for (let digit = 0; digit <= 9; digit++) {
-    proj.components.find((c) => c.id === 'b2b-a')!.state = { logicValue: ((digit >> 3) & 1) as 0 | 1 };
-    proj.components.find((c) => c.id === 'b2b-b')!.state = { logicValue: ((digit >> 2) & 1) as 0 | 1 };
-    proj.components.find((c) => c.id === 'b2b-c')!.state = { logicValue: ((digit >> 1) & 1) as 0 | 1 };
-    proj.components.find((c) => c.id === 'b2b-d')!.state = { logicValue: (digit & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2b-a')!.state = { logicValue: (digit & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2b-b')!.state = { logicValue: ((digit >> 1) & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2b-c')!.state = { logicValue: ((digit >> 2) & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2b-d')!.state = { logicValue: ((digit >> 3) & 1) as 0 | 1 };
     snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
     assert.deepEqual(
       ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((s) => snap.pinLevels[pinKey('b2b-ds1', s)]),
@@ -477,19 +478,19 @@ test('BCD to 7-Segment Decoder (Common Cathode Blue) decodes digits 0..9 accurat
 
 test('BCD to 7-Segment Decoder (Common Anode Red) decodes digits 0..9 with active-low outputs', () => {
   const proj = cloneProject(BCD_7SEG_ANODE_RED_SAMPLE);
-  // Default input is 1000 -> digit 8, COM tied to +5V (1), all segments active-low (0)
+  // Default input is A=1 (1) -> digit 1, COM tied to +5V (1), segments B & C active-low (0)
   let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 50);
   assert.equal(snap.pinLevels[pinKey('b2a-ds1', 'COM')], 1);
   assert.deepEqual(
     ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((s) => snap.pinLevels[pinKey('b2a-ds1', s)]),
-    [0, 0, 0, 0, 0, 0, 0]
+    EXPECTED_7SEG[1].map((v) => (v === 1 ? 0 : 1))
   );
 
   for (let digit = 0; digit <= 9; digit++) {
-    proj.components.find((c) => c.id === 'b2a-a')!.state = { logicValue: ((digit >> 3) & 1) as 0 | 1 };
-    proj.components.find((c) => c.id === 'b2a-b')!.state = { logicValue: ((digit >> 2) & 1) as 0 | 1 };
-    proj.components.find((c) => c.id === 'b2a-c')!.state = { logicValue: ((digit >> 1) & 1) as 0 | 1 };
-    proj.components.find((c) => c.id === 'b2a-d')!.state = { logicValue: (digit & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2a-a')!.state = { logicValue: (digit & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2a-b')!.state = { logicValue: ((digit >> 1) & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2a-c')!.state = { logicValue: ((digit >> 2) & 1) as 0 | 1 };
+    proj.components.find((c) => c.id === 'b2a-d')!.state = { logicValue: ((digit >> 3) & 1) as 0 | 1 };
     snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
     assert.deepEqual(
       ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((s) => snap.pinLevels[pinKey('b2a-ds1', s)]),
@@ -498,5 +499,129 @@ test('BCD to 7-Segment Decoder (Common Anode Red) decodes digits 0..9 with activ
     );
   }
 });
+
+test('4008 4-bit Full Adder computes S1..S4 and CO across CI=0/1 and overflow cases', () => {
+  const mkBit = (id: string, x: number, y: number, val: 0 | 1): PlacedComponent => ({
+    id,
+    deviceType: 'LOGICSTATE',
+    reference: id,
+    value: String(val),
+    x,
+    y,
+    rotation: 0,
+    mirrorX: false,
+    mirrorY: false,
+    state: { logicValue: val },
+  });
+  const comps: PlacedComponent[] = [
+    { id: 'u1', deviceType: '4008', reference: 'U1', value: '4008', x: 0, y: 0, rotation: 0, mirrorX: false, mirrorY: false },
+    mkBit('a1', -900, -800, 0),
+    mkBit('a2', -900, -600, 1),
+    mkBit('a3', -900, -400, 1),
+    mkBit('a4', -900, -200, 0), // A = 6
+    mkBit('b1', -900, 0, 1),
+    mkBit('b2', -900, 200, 1),
+    mkBit('b3', -900, 400, 1),
+    mkBit('b4', -900, 600, 0), // B = 7
+    mkBit('ci', -900, 900, 0), // CI = 0
+  ];
+  // Pin positions on 4008 at (0,0): A1..A4 at (-600,-800..-200), B1..B4 at (-600,0..600), CI at (-600,900)
+  const wires = [
+    { id: 'wa1', points: [{ x: -700, y: -800 }, { x: -600, y: -800 }] },
+    { id: 'wa2', points: [{ x: -700, y: -600 }, { x: -600, y: -600 }] },
+    { id: 'wa3', points: [{ x: -700, y: -400 }, { x: -600, y: -400 }] },
+    { id: 'wa4', points: [{ x: -700, y: -200 }, { x: -600, y: -200 }] },
+    { id: 'wb1', points: [{ x: -700, y: 0 }, { x: -600, y: 0 }] },
+    { id: 'wb2', points: [{ x: -700, y: 200 }, { x: -600, y: 200 }] },
+    { id: 'wb3', points: [{ x: -700, y: 400 }, { x: -600, y: 400 }] },
+    { id: 'wb4', points: [{ x: -700, y: 600 }, { x: -600, y: 600 }] },
+    { id: 'wci', points: [{ x: -700, y: 900 }, { x: -600, y: 900 }] },
+  ];
+
+  // 6 + 7 + 0 = 13 (1101, CO=0)
+  let snap = stepSimulation(comps, wires, [], [], null, 50);
+  assert.equal(snap.pinLevels[pinKey('u1', 'S1')], 1);
+  assert.equal(snap.pinLevels[pinKey('u1', 'S2')], 0);
+  assert.equal(snap.pinLevels[pinKey('u1', 'S3')], 1);
+  assert.equal(snap.pinLevels[pinKey('u1', 'S4')], 1);
+  assert.equal(snap.pinLevels[pinKey('u1', 'CO')], 0);
+
+  // 9 + 9 + 1 = 19 (S=0011=3, CO=1)
+  comps.find((c) => c.id === 'a1')!.state = { logicValue: 1 };
+  comps.find((c) => c.id === 'a2')!.state = { logicValue: 0 };
+  comps.find((c) => c.id === 'a3')!.state = { logicValue: 0 };
+  comps.find((c) => c.id === 'a4')!.state = { logicValue: 1 }; // A=9
+  comps.find((c) => c.id === 'b1')!.state = { logicValue: 1 };
+  comps.find((c) => c.id === 'b2')!.state = { logicValue: 0 };
+  comps.find((c) => c.id === 'b3')!.state = { logicValue: 0 };
+  comps.find((c) => c.id === 'b4')!.state = { logicValue: 1 }; // B=9
+  comps.find((c) => c.id === 'ci')!.state = { logicValue: 1 };
+  snap = stepSimulation(comps, wires, [], [], snap, 50);
+  assert.equal(snap.pinLevels[pinKey('u1', 'S1')], 1);
+  assert.equal(snap.pinLevels[pinKey('u1', 'S2')], 1);
+  assert.equal(snap.pinLevels[pinKey('u1', 'S3')], 0);
+  assert.equal(snap.pinLevels[pinKey('u1', 'S4')], 0);
+  assert.equal(snap.pinLevels[pinKey('u1', 'CO')], 1);
+});
+
+const EXPECTED_7447_ACTIVE_LOW: Record<number, number[]> = {
+  0: [0, 0, 0, 0, 0, 0, 1],
+  1: [1, 0, 0, 1, 1, 1, 1],
+  2: [0, 0, 1, 0, 0, 1, 0],
+  3: [0, 0, 0, 0, 1, 1, 0],
+  4: [1, 0, 0, 1, 1, 0, 0],
+  5: [0, 1, 0, 0, 1, 0, 0],
+  6: [1, 1, 0, 0, 0, 0, 0], // SN7447A / Proteus 7447: 6 omits top bar 'a'
+  7: [0, 0, 0, 1, 1, 1, 1],
+  8: [0, 0, 0, 0, 0, 0, 0],
+  9: [0, 0, 0, 1, 1, 0, 0], // SN7447A / Proteus 7447: 9 omits bottom bar 'd'
+  11: [1, 1, 0, 0, 1, 1, 0], // Invalid BCD 1011 lights only c, d, g
+  14: [1, 1, 1, 0, 0, 0, 0], // Invalid BCD 1110 lights d, e, f, g
+};
+
+test('Lab 5 (Fig 2-54) BCD Adder (2x 4008 + Correction + 4x 7447) adds BCD digits 0..9 accurately', () => {
+  const lab5 = cloneProject(BCD_ADDER_LAB5_SAMPLE);
+  const readSegs = (s: ReturnType<typeof stepSimulation>, dsId: string) =>
+    ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((seg) => s.pinLevels[pinKey(dsId, seg)]);
+
+  const setOperands = (a: number, b: number) => {
+    for (let bit = 0; bit < 4; bit++) {
+      const aVal = (a >> bit) & 1;
+      const bVal = (b >> bit) & 1;
+      // Pull-up + switch to GND: closed=true -> 0, closed=false -> 1
+      lab5.components.find((c) => c.id === `bcd5-sw${bit + 1}`)!.state = { closed: aVal === 0 };
+      lab5.components.find((c) => c.id === `bcd5-sw${bit + 5}`)!.state = { closed: bVal === 0 };
+    }
+  };
+
+  // Default state: 6 + 7 = 13 -> DS1=6, DS2=7, DS4(tens)=1, DS3(units)=3
+  let snap = stepSimulation(lab5.components, lab5.wires, lab5.junctions, lab5.wireLabels, null, 50);
+  assert.deepEqual(readSegs(snap, 'bcd5-ds1'), EXPECTED_7447_ACTIVE_LOW[6], 'DS1 shows 6');
+  assert.deepEqual(readSegs(snap, 'bcd5-ds2'), EXPECTED_7447_ACTIVE_LOW[7], 'DS2 shows 7');
+  assert.deepEqual(readSegs(snap, 'bcd5-ds4'), EXPECTED_7447_ACTIVE_LOW[1], 'DS4 tens shows 1');
+  assert.deepEqual(readSegs(snap, 'bcd5-ds3'), EXPECTED_7447_ACTIVE_LOW[3], 'DS3 units shows 3');
+
+  // Test key BCD sums including carry boundaries: (0+0=00), (4+5=09), (5+5=10), (6+8=14), (9+9=18)
+  const cases: Array<[number, number]> = [
+    [0, 0],
+    [4, 5],
+    [5, 5],
+    [6, 8],
+    [7, 9],
+    [9, 9],
+  ];
+  for (const [a, b] of cases) {
+    setOperands(a, b);
+    snap = stepSimulation(lab5.components, lab5.wires, lab5.junctions, lab5.wireLabels, snap, 50);
+    const total = a + b;
+    const tens = Math.floor(total / 10);
+    const units = total % 10;
+    assert.deepEqual(readSegs(snap, 'bcd5-ds1'), EXPECTED_7447_ACTIVE_LOW[a], `${a}+${b}: DS1=${a}`);
+    assert.deepEqual(readSegs(snap, 'bcd5-ds2'), EXPECTED_7447_ACTIVE_LOW[b], `${a}+${b}: DS2=${b}`);
+    assert.deepEqual(readSegs(snap, 'bcd5-ds4'), EXPECTED_7447_ACTIVE_LOW[tens], `${a}+${b}: DS4 tens=${tens}`);
+    assert.deepEqual(readSegs(snap, 'bcd5-ds3'), EXPECTED_7447_ACTIVE_LOW[units], `${a}+${b}: DS3 units=${units}`);
+  }
+});
+
 
 
