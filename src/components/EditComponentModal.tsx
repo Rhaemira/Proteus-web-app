@@ -47,6 +47,7 @@ export const EditComponentModal: React.FC<EditComponentModalProps> = ({
     const nextState = { ...(component.state ?? {}) };
     if (
       component.deviceType === 'DCLOCK' ||
+      component.deviceType === 'CLOCK' ||
       component.deviceType === 'GEN_DPULSE' ||
       component.deviceType === 'GEN_DPATTERN'
     ) {
@@ -67,7 +68,10 @@ export const EditComponentModal: React.FC<EditComponentModalProps> = ({
       ...component,
       reference: reference.trim() || component.reference,
       value:
-        (component.deviceType === 'DCLOCK' || component.deviceType === 'GEN_DPULSE') && value === component.value
+        (component.deviceType === 'DCLOCK' ||
+          component.deviceType === 'CLOCK' ||
+          component.deviceType === 'GEN_DPULSE') &&
+        value === component.value
           ? `${parsedFreq}Hz`
           : component.deviceType === 'GEN_DC' && value === component.value
           ? (logicValue === 1 ? 'HIGH (5V)' : 'LOW (0V)')
@@ -150,6 +154,7 @@ export const EditComponentModal: React.FC<EditComponentModalProps> = ({
           </div>
 
           {(component.deviceType === 'DCLOCK' ||
+            component.deviceType === 'CLOCK' ||
             component.deviceType === 'GEN_DPULSE' ||
             component.deviceType === 'GEN_DPATTERN') && (
             <div className="grid grid-cols-3 items-center gap-2">

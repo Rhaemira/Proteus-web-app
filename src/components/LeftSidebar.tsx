@@ -84,7 +84,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     activeMode === 'terminal'
       ? ['POWER', 'GROUND', 'TERMINAL_DEFAULT', 'TERMINAL_INPUT', 'TERMINAL_OUTPUT', 'TERMINAL_BIDIR']
       : activeMode === 'generator'
-      ? ['DCLOCK', 'GEN_DC', 'GEN_DPULSE', 'GEN_DPATTERN']
+      ? ['DCLOCK', 'CLOCK', 'GEN_DC', 'GEN_DPULSE', 'GEN_DPATTERN']
       : activeMode === 'instrument'
       ? [
           'OSCILLOSCOPE',

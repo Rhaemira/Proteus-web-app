@@ -115,6 +115,7 @@ export interface PlacedComponent {
   };
   hideReference?: boolean;
   hideValue?: boolean;
+  pinNumbers?: Record<string, string>;
 }
 
 export interface Point {

@@ -42,12 +42,14 @@ const DEFAULT_PICKED_DEVICES = [
   'NOR',
   'XOR',
   'JKFF',
+  'RSFF_CLK',
   'RES',
   '2N2222',
   'NPN',
   '7400',
   '7404',
   '7408',
+  '7410',
   '7432',
   '7485',
   '7486',
@@ -79,6 +81,7 @@ const DEFAULT_PICKED_DEVICES = [
   '74LS08N',
   '74LS32N',
   '74LS86N',
+  'CLOCK',
   'LOGICSTATE',
   'LOGICPROBE',
   'LOGICPROBE_BIG',
@@ -299,7 +302,7 @@ export default function App() {
             ? { logicValue: 0 }
             : deviceType === 'GEN_DC'
             ? { logicValue: 1 }
-            : deviceType === 'DCLOCK' || deviceType === 'GEN_DPULSE'
+            : deviceType === 'DCLOCK' || deviceType === 'CLOCK' || deviceType === 'GEN_DPULSE'
             ? { frequencyHz: def.defaultFrequencyHz ?? 1 }
             : deviceType === 'GEN_DPATTERN'
             ? { frequencyHz: def.defaultFrequencyHz ?? 2, patternBits: '10110010' }

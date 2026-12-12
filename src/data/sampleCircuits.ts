@@ -2627,6 +2627,363 @@ function createBcdAdderLab5Project(): SchematicProject {
 
 export const BCD_ADDER_LAB5_SAMPLE: SchematicProject = createBcdAdderLab5Project();
 
+/**
+ * Lab Experiment 1 (IMG_0557 & IMG_0558):
+ * Clocked RS Flip-Flop (Block symbol RSFF_CLK + Gate-level 2x 7400 & 2x 7410)
+ */
+export const FLIPFLOP_RS_CLOCKED_LAB1_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Exp 1: Clocked RS Flip-Flop (7400 + 7410)',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    // Section A: R-S F.F. Block Symbol
+    { id: 'rs1-u1', deviceType: 'RSFF_CLK', reference: 'U1', value: 'R-S F.F.', x: 0, y: -1100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rs1-r', deviceType: 'LOGICSTATE', reference: 'R1', value: 'R', x: -1600, y: -1500, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'rs1-clk', deviceType: 'LOGICSTATE', reference: 'CLK1', value: 'CLK', x: -1600, y: -1100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'rs1-s', deviceType: 'LOGICSTATE', reference: 'S1', value: 'S', x: -1600, y: -700, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'rs1-pr', deviceType: 'LOGICSTATE', reference: 'PR1', value: '~PR', x: -900, y: -1900, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'rs1-clr', deviceType: 'LOGICSTATE', reference: 'CLR1', value: '~CLR', x: -900, y: -300, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'rs1-pq', deviceType: 'LOGICPROBE_BIG', reference: 'Q1', value: 'Q', x: 1600, y: -1400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rs1-pqn', deviceType: 'LOGICPROBE_BIG', reference: 'QN1', value: '~Q', x: 1600, y: -800, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // Section B: Gate-Level Clocked RS Flip-Flop (2x 7400 + 2x 7410)
+    { id: 'rsg-u2', deviceType: '7400', reference: 'U2', value: '7400', x: -600, y: 900, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rsg-u3', deviceType: '7400', reference: 'U3', value: '7400', x: -600, y: 1900, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rsg-u4', deviceType: '7410', reference: 'U4', value: '7410', x: 800, y: 900, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rsg-u5', deviceType: '7410', reference: 'U5', value: '7410', x: 800, y: 1900, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rsg-s', deviceType: 'LOGICSTATE', reference: 'S2', value: 'S', x: -2100, y: 800, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'rsg-clk', deviceType: 'LOGICSTATE', reference: 'CLK2', value: 'CLK', x: -2100, y: 1400, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'rsg-r', deviceType: 'LOGICSTATE', reference: 'R2', value: 'R', x: -2100, y: 2000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'rsg-pr', deviceType: 'LOGICSTATE', reference: 'PR2', value: '~PR', x: -600, y: 300, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'rsg-clr', deviceType: 'LOGICSTATE', reference: 'CLR2', value: '~CLR', x: -600, y: 2500, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'rsg-pq', deviceType: 'LOGICPROBE_BIG', reference: 'Q2', value: 'Q', x: 2600, y: 900, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'rsg-pqn', deviceType: 'LOGICPROBE_BIG', reference: 'QN2', value: '~Q', x: 2600, y: 1900, rotation: 0, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    // Section A wires
+    { id: 'rs1-w1', points: [{ x: -1300, y: -1500 }, { x: -900, y: -1500 }, { x: -900, y: -1300 }, { x: -600, y: -1300 }] },
+    { id: 'rs1-w2', points: [{ x: -1300, y: -1100 }, { x: -600, y: -1100 }] },
+    { id: 'rs1-w3', points: [{ x: -1300, y: -700 }, { x: -900, y: -700 }, { x: -900, y: -900 }, { x: -600, y: -900 }] },
+    { id: 'rs1-w4', points: [{ x: -600, y: -1900 }, { x: 0, y: -1900 }, { x: 0, y: -1700 }] },
+    { id: 'rs1-w5', points: [{ x: -600, y: -300 }, { x: 0, y: -300 }, { x: 0, y: -500 }] },
+    { id: 'rs1-w6', points: [{ x: 600, y: -1300 }, { x: 900, y: -1300 }, { x: 900, y: -1400 }, { x: 1200, y: -1400 }] },
+    { id: 'rs1-w7', points: [{ x: 600, y: -900 }, { x: 900, y: -900 }, { x: 900, y: -800 }, { x: 1200, y: -800 }] },
+
+    // Section B wires
+    { id: 'rsg-w1', points: [{ x: -1800, y: 800 }, { x: -1000, y: 800 }] },
+    { id: 'rsg-w2', points: [{ x: -1800, y: 1400 }, { x: -1300, y: 1400 }, { x: -1300, y: 1000 }, { x: -1000, y: 1000 }] },
+    { id: 'rsg-w3', points: [{ x: -1300, y: 1400 }, { x: -1300, y: 1800 }, { x: -1000, y: 1800 }] },
+    { id: 'rsg-w4', points: [{ x: -1800, y: 2000 }, { x: -1000, y: 2000 }] },
+    { id: 'rsg-w5', points: [{ x: -300, y: 300 }, { x: 200, y: 300 }, { x: 200, y: 800 }, { x: 400, y: 800 }] },
+    { id: 'rsg-w6', points: [{ x: -300, y: 2500 }, { x: 200, y: 2500 }, { x: 200, y: 2000 }, { x: 400, y: 2000 }] },
+    { id: 'rsg-w7', points: [{ x: -200, y: 900 }, { x: 400, y: 900 }] },
+    { id: 'rsg-w8', points: [{ x: -200, y: 1900 }, { x: 400, y: 1900 }] },
+    { id: 'rsg-w9', points: [{ x: 1200, y: 900 }, { x: 2200, y: 900 }] },
+    { id: 'rsg-w10', points: [{ x: 1200, y: 1900 }, { x: 2200, y: 1900 }] },
+    { id: 'rsg-w11', points: [{ x: 1500, y: 900 }, { x: 1500, y: 1300 }, { x: 100, y: 1300 }, { x: 100, y: 1800 }, { x: 400, y: 1800 }] },
+    { id: 'rsg-w12', points: [{ x: 1700, y: 1900 }, { x: 1700, y: 1500 }, { x: 200, y: 1500 }, { x: 200, y: 1000 }, { x: 400, y: 1000 }] },
+  ],
+  junctions: [
+    { id: 'rsg-j1', x: -1300, y: 1400 },
+    { id: 'rsg-j2', x: 1500, y: 900 },
+    { id: 'rsg-j3', x: 1700, y: 1900 },
+  ],
+  wireLabels: [],
+  annotations: [
+    { id: 'rs-t1', x: -2500, y: -2450, text: 'آزمایش ۱: فلیپ‌فلاپ RS کلاک‌دار (نماد R-S F.F. و مدار داخلی با 7400 و 7410)', fontSize: 15, color: '#000080' },
+    { id: 'rs-t2', x: -2500, y: -100, text: 'مدار گیتی (2× 7400 + 2× 7410) — تحریک با سطح HIGH کلاک (CLK=1) و ورودی‌های فعال-پایین ~PR / ~CLR', fontSize: 13, color: '#0f172a' },
+  ],
+};
+
+/**
+ * Lab Experiment 2 (IMG_0559 Top & Q2):
+ * Clocked D Flip-Flop (7400 + 7410 + 7404) & 4-Bit Left Shift Register (4x 74LS74)
+ */
+export const FLIPFLOP_D_CLOCKED_SHIFT_LAB2_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Exp 2: Clocked D Flip-Flop & 4-Bit Left Shift Register',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    // Section A: Clocked DFF converted from Exp 1 (7400 + 7410 + 7404)
+    { id: 'df2-u1', deviceType: '7404', reference: 'U1', value: '7404', x: -1400, y: -400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'df2-u2', deviceType: '7400', reference: 'U2', value: '7400', x: -600, y: -1500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'df2-u3', deviceType: '7400', reference: 'U3', value: '7400', x: -600, y: -500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'df2-u4', deviceType: '7410', reference: 'U4', value: '7410', x: 800, y: -1500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'df2-u5', deviceType: '7410', reference: 'U5', value: '7410', x: 800, y: -500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'df2-d', deviceType: 'LOGICSTATE', reference: 'D_IN', value: 'D', x: -2400, y: -1600, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'df2-clk', deviceType: 'LOGICSTATE', reference: 'CLK1', value: 'CLK', x: -2400, y: -1000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'df2-pr', deviceType: 'LOGICSTATE', reference: 'PR1', value: '~PR', x: -600, y: -2100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'df2-clr', deviceType: 'LOGICSTATE', reference: 'CLR1', value: '~CLR', x: -600, y: 100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'df2-pq', deviceType: 'LOGICPROBE_BIG', reference: 'Q', value: 'Q', x: 2600, y: -1500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'df2-pqn', deviceType: 'LOGICPROBE_BIG', reference: 'QN', value: '~Q', x: 2600, y: -500, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // Section B: 4-Bit Left Shift Register (Q2) built from 4x 74LS74
+    { id: 'sr-ff0', deviceType: '74LS74', reference: 'FF0', value: '74LS74', x: -1900, y: 1700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'sr-ff1', deviceType: '74LS74', reference: 'FF1', value: '74LS74', x: -500, y: 1700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'sr-ff2', deviceType: '74LS74', reference: 'FF2', value: '74LS74', x: 900, y: 1700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'sr-ff3', deviceType: '74LS74', reference: 'FF3', value: '74LS74', x: 2300, y: 1700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'sr-din', deviceType: 'LOGICSTATE', reference: 'SER_IN', value: 'D_IN', x: -2900, y: 1500, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'sr-clk', deviceType: 'DCLOCK', reference: 'SR_CLK', value: '1Hz', x: -2900, y: 2600, rotation: 0, mirrorX: false, mirrorY: false, state: { frequencyHz: 1 } },
+    { id: 'sr-clr', deviceType: 'LOGICSTATE', reference: 'SR_CLR', value: '~CLR', x: -2900, y: 2200, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'sr-vcc', deviceType: 'POWER', reference: 'VCC1', value: '+5V', x: -2300, y: 1000, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'sr-pq0', deviceType: 'LOGICPROBE', reference: 'Q0', value: 'Q0 (LSB)', x: -1200, y: 700, rotation: 270, mirrorX: false, mirrorY: false },
+    { id: 'sr-pq1', deviceType: 'LOGICPROBE', reference: 'Q1', value: 'Q1', x: 200, y: 700, rotation: 270, mirrorX: false, mirrorY: false },
+    { id: 'sr-pq2', deviceType: 'LOGICPROBE', reference: 'Q2', value: 'Q2', x: 1600, y: 700, rotation: 270, mirrorX: false, mirrorY: false },
+    { id: 'sr-pq3', deviceType: 'LOGICPROBE', reference: 'Q3', value: 'Q3 (MSB)', x: 3000, y: 700, rotation: 270, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    // Section A: Clocked DFF
+    { id: 'df2-w1', points: [{ x: -2100, y: -1600 }, { x: -1000, y: -1600 }] },
+    { id: 'df2-w2', points: [{ x: -1900, y: -1600 }, { x: -1900, y: -400 }, { x: -1800, y: -400 }] },
+    { id: 'df2-w3', points: [{ x: -2100, y: -1000 }, { x: -1300, y: -1000 }, { x: -1300, y: -1400 }, { x: -1000, y: -1400 }] },
+    { id: 'df2-w4', points: [{ x: -1300, y: -1000 }, { x: -1300, y: -600 }, { x: -1000, y: -600 }] },
+    { id: 'df2-w5', points: [{ x: -300, y: -2100 }, { x: 200, y: -2100 }, { x: 200, y: -1600 }, { x: 400, y: -1600 }] },
+    { id: 'df2-w6', points: [{ x: -300, y: 100 }, { x: 200, y: 100 }, { x: 200, y: -400 }, { x: 400, y: -400 }] },
+    { id: 'df2-w7', points: [{ x: -200, y: -1500 }, { x: 400, y: -1500 }] },
+    { id: 'df2-w8', points: [{ x: -200, y: -500 }, { x: 400, y: -500 }] },
+    { id: 'df2-w9', points: [{ x: 1200, y: -1500 }, { x: 2200, y: -1500 }] },
+    { id: 'df2-w10', points: [{ x: 1200, y: -500 }, { x: 2200, y: -500 }] },
+    { id: 'df2-w11', points: [{ x: 1500, y: -1500 }, { x: 1500, y: -1100 }, { x: 100, y: -1100 }, { x: 100, y: -600 }, { x: 400, y: -600 }] },
+    { id: 'df2-w12', points: [{ x: 1700, y: -500 }, { x: 1700, y: -900 }, { x: 200, y: -900 }, { x: 200, y: -1400 }, { x: 400, y: -1400 }] },
+
+    // Section B: 4-bit Left Shift Register
+    { id: 'sr-w1', points: [{ x: -2600, y: 1500 }, { x: -2400, y: 1500 }] },
+    { id: 'sr-w2', points: [{ x: -1400, y: 1500 }, { x: -1000, y: 1500 }] },
+    { id: 'sr-w3', points: [{ x: 0, y: 1500 }, { x: 400, y: 1500 }] },
+    { id: 'sr-w4', points: [{ x: 1400, y: 1500 }, { x: 1800, y: 1500 }] },
+    { id: 'sr-w5', points: [{ x: 2800, y: 1500 }, { x: 3000, y: 1500 }, { x: 3000, y: 1000 }] },
+    { id: 'sr-w6', points: [{ x: -1200, y: 1500 }, { x: -1200, y: 1000 }] },
+    { id: 'sr-w7', points: [{ x: 200, y: 1500 }, { x: 200, y: 1000 }] },
+    { id: 'sr-w8', points: [{ x: 1600, y: 1500 }, { x: 1600, y: 1000 }] },
+    // ~PRE bus (+5V at y=1200)
+    { id: 'sr-w9', points: [{ x: -2300, y: 1200 }, { x: 2300, y: 1200 }] },
+    // ~CLR bus (y=2200)
+    { id: 'sr-w10', points: [{ x: -2600, y: 2200 }, { x: 2300, y: 2200 }] },
+    // CLK bus (y=2600)
+    { id: 'sr-w11', points: [{ x: -2600, y: 2600 }, { x: 1600, y: 2600 }] },
+    { id: 'sr-w12', points: [{ x: -2500, y: 2600 }, { x: -2500, y: 1700 }, { x: -2400, y: 1700 }] },
+    { id: 'sr-w13', points: [{ x: -1200, y: 2600 }, { x: -1200, y: 1700 }, { x: -1000, y: 1700 }] },
+    { id: 'sr-w14', points: [{ x: 200, y: 2600 }, { x: 200, y: 1700 }, { x: 400, y: 1700 }] },
+    { id: 'sr-w15', points: [{ x: 1600, y: 2600 }, { x: 1600, y: 1700 }, { x: 1800, y: 1700 }] },
+  ],
+  junctions: [
+    { id: 'df2-j1', x: -1900, y: -1600 },
+    { id: 'df2-j2', x: -1300, y: -1000 },
+    { id: 'df2-j3', x: 1500, y: -1500 },
+    { id: 'df2-j4', x: 1700, y: -500 },
+    { id: 'sr-j1', x: -1200, y: 1500 },
+    { id: 'sr-j2', x: 200, y: 1500 },
+    { id: 'sr-j3', x: 1600, y: 1500 },
+    { id: 'sr-j4', x: -1900, y: 1200 },
+    { id: 'sr-j5', x: -500, y: 1200 },
+    { id: 'sr-j6', x: 900, y: 1200 },
+    { id: 'sr-j7', x: -1900, y: 2200 },
+    { id: 'sr-j8', x: -500, y: 2200 },
+    { id: 'sr-j9', x: 900, y: 2200 },
+    { id: 'sr-j10', x: -2500, y: 2600 },
+    { id: 'sr-j11', x: -1200, y: 2600 },
+    { id: 'sr-j12', x: 200, y: 2600 },
+  ],
+  wireLabels: [],
+  annotations: [
+    { id: 'df2-t1', x: -2900, y: -2500, text: 'آزمایش ۲: فلیپ‌فلاپ D کلاک‌دار (تبدیل مدار آزمایش ۱ با اینورتر 7404)', fontSize: 15, color: '#000080' },
+    { id: 'df2-t2', x: -2900, y: 400, text: 'سؤال ۲: شیفت رجیستر ۴ بیتی چپ‌گرد (D_IN → Q0 → Q1 → Q2 → Q3، هر پالس کلاک عدد باینری را ×۲ می‌کند)', fontSize: 13, color: '#0f172a' },
+  ],
+};
+
+/**
+ * Lab Experiment 2 Question 3 (IMG_0559 Bottom):
+ * 6-NAND Positive-Edge-Triggered D Flip-Flop (5x 7400 + 1x 7410)
+ */
+export const FLIPFLOP_D_6NAND_EDGE_LAB2_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Exp 2 (Q3): 6-NAND Edge-Triggered D Flip-Flop',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    { id: 'd6-u1', deviceType: '7400', reference: 'U1', value: '7400', x: -400, y: -1400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd6-u2', deviceType: '7400', reference: 'U2', value: '7400', x: -400, y: -600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd6-u3', deviceType: '7410', reference: 'U3', value: '7410', x: -400, y: 500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd6-u4', deviceType: '7400', reference: 'U4', value: '7400', x: -400, y: 1400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd6-u5', deviceType: '7400', reference: 'U5', value: '7400', x: 1200, y: -600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd6-u6', deviceType: '7400', reference: 'U6', value: '7400', x: 1200, y: 500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd6-clk', deviceType: 'LOGICSTATE', reference: 'CLK', value: 'CLK', x: -1900, y: 0, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'd6-d', deviceType: 'LOGICSTATE', reference: 'D', value: 'D', x: -1900, y: 1500, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'd6-pq', deviceType: 'LOGICPROBE_BIG', reference: 'Q', value: 'Q', x: 2700, y: -600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'd6-pqn', deviceType: 'LOGICPROBE_BIG', reference: 'QN', value: '~Q', x: 2700, y: 500, rotation: 0, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    // Inputs CLK and D
+    { id: 'd6-w1', points: [{ x: -1600, y: 0 }, { x: -1200, y: 0 }, { x: -1200, y: -500 }, { x: -800, y: -500 }] },
+    { id: 'd6-w2', points: [{ x: -1200, y: 0 }, { x: -1200, y: 500 }, { x: -800, y: 500 }] },
+    { id: 'd6-w3', points: [{ x: -1600, y: 1500 }, { x: -800, y: 1500 }] },
+
+    // U1.Q (n1) -> U2.A
+    { id: 'd6-w4', points: [{ x: 0, y: -1400 }, { x: 200, y: -1400 }, { x: 200, y: -1000 }, { x: -1000, y: -1000 }, { x: -1000, y: -700 }, { x: -800, y: -700 }] },
+
+    // U2.Q (n2) -> U5.A, U1.B, U3.A
+    { id: 'd6-w5', points: [{ x: 0, y: -600 }, { x: 300, y: -600 }, { x: 300, y: -700 }, { x: 800, y: -700 }] },
+    { id: 'd6-w6', points: [{ x: 300, y: -600 }, { x: 300, y: -1100 }, { x: -1100, y: -1100 }, { x: -1100, y: -1300 }, { x: -800, y: -1300 }] },
+    { id: 'd6-w7', points: [{ x: 300, y: -600 }, { x: 300, y: 0 }, { x: -1000, y: 0 }, { x: -1000, y: 400 }, { x: -800, y: 400 }] },
+
+    // U3.Q (n3) -> U6.B, U4.A
+    { id: 'd6-w8', points: [{ x: 0, y: 500 }, { x: 200, y: 500 }, { x: 200, y: 600 }, { x: 800, y: 600 }] },
+    { id: 'd6-w9', points: [{ x: 200, y: 500 }, { x: 200, y: 900 }, { x: -1000, y: 900 }, { x: -1000, y: 1300 }, { x: -800, y: 1300 }] },
+
+    // U4.Q (n4) -> U3.C and long feedback bus up to U1.A
+    { id: 'd6-w10', points: [{ x: 0, y: 1400 }, { x: 400, y: 1400 }, { x: 400, y: 1000 }, { x: -1100, y: 1000 }, { x: -1100, y: 600 }, { x: -800, y: 600 }] },
+    { id: 'd6-w11', points: [{ x: 400, y: 1000 }, { x: 400, y: -1800 }, { x: -1100, y: -1800 }, { x: -1100, y: -1500 }, { x: -800, y: -1500 }] },
+
+    // Output latch U5 & U6
+    { id: 'd6-w12', points: [{ x: 1600, y: -600 }, { x: 2300, y: -600 }] },
+    { id: 'd6-w13', points: [{ x: 1600, y: 500 }, { x: 2300, y: 500 }] },
+    { id: 'd6-w14', points: [{ x: 1800, y: -600 }, { x: 1800, y: -200 }, { x: 600, y: -200 }, { x: 600, y: 400 }, { x: 800, y: 400 }] },
+    { id: 'd6-w15', points: [{ x: 1900, y: 500 }, { x: 1900, y: 100 }, { x: 700, y: 100 }, { x: 700, y: -500 }, { x: 800, y: -500 }] },
+  ],
+  junctions: [
+    { id: 'd6-j1', x: -1200, y: 0 },
+    { id: 'd6-j2', x: 300, y: -600 },
+    { id: 'd6-j3', x: 200, y: 500 },
+    { id: 'd6-j4', x: 400, y: 1000 },
+    { id: 'd6-j5', x: 1800, y: -600 },
+    { id: 'd6-j6', x: 1900, y: 500 },
+  ],
+  wireLabels: [],
+  annotations: [
+    { id: 'd6-t1', x: -2000, y: -2250, text: 'آزمایش ۲ (سؤال ۳): فلیپ‌فلاپ D حساس به لبه مثبت کلاک (۵ گیت 7400 + ۱ گیت سه ورودی 7410)', fontSize: 15, color: '#000080' },
+    { id: 'd6-t2', x: -2000, y: 1900, text: 'نکته: تغییر ورودی D تنها در لبه بالارونده کلاک (CLK: 0→1) به خروجی Q منتقل می‌شود و در سطح HIGH ثابت قفل می‌ماند.', fontSize: 13, color: '#0f172a' },
+  ],
+};
+
+/**
+ * Lab Experiment 3 (IMG_0560 Top & Question):
+ * JK Flip-Flop from RSFF_CLK + 2x 7408 AND, plus All-7410 4-Gate JK Flip-Flop
+ */
+export const FLIPFLOP_JK_7410_LAB3_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Exp 3: JK Flip-Flop (RSFF + 7408 & All-7410)',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    // Section A: JKFF from RSFF_CLK + 2x 7408 AND gates
+    { id: 'jk1-u1', deviceType: 'RSFF_CLK', reference: 'U1', value: 'R-S F.F.', x: 500, y: -1400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'jk1-u2', deviceType: '7408', reference: 'U2', value: '7408', x: -900, y: -1700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'jk1-u3', deviceType: '7408', reference: 'U3', value: '7408', x: -900, y: -1100, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'jk1-k', deviceType: 'LOGICSTATE', reference: 'K1', value: 'K', x: -2400, y: -1800, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'jk1-clk', deviceType: 'LOGICSTATE', reference: 'CLK1', value: 'CLK', x: -2400, y: -1400, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'jk1-j', deviceType: 'LOGICSTATE', reference: 'J1', value: 'J', x: -2400, y: -1000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'jk1-pr', deviceType: 'LOGICSTATE', reference: 'PR1', value: '~PR', x: -300, y: -2100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'jk1-clr', deviceType: 'LOGICSTATE', reference: 'CLR1', value: '~CLR', x: -300, y: -700, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'jk1-pq', deviceType: 'LOGICPROBE_BIG', reference: 'Q1', value: 'Q', x: 2100, y: -1700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'jk1-pqn', deviceType: 'LOGICPROBE_BIG', reference: 'QN1', value: '~Q', x: 2100, y: -1100, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // Section B: Question — JKFF using ONLY 7410 (4x 3-Input NAND)
+    { id: 'jk2-u4', deviceType: '7410', reference: 'U4', value: '7410', x: -600, y: 900, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'jk2-u5', deviceType: '7410', reference: 'U5', value: '7410', x: -600, y: 1900, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'jk2-u6', deviceType: '7410', reference: 'U6', value: '7410', x: 800, y: 900, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'jk2-u7', deviceType: '7410', reference: 'U7', value: '7410', x: 800, y: 1900, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'jk2-j', deviceType: 'LOGICSTATE', reference: 'J2', value: 'J', x: -2100, y: 900, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'jk2-clk', deviceType: 'LOGICSTATE', reference: 'CLK2', value: 'CLK', x: -2100, y: 1400, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'jk2-k', deviceType: 'LOGICSTATE', reference: 'K2', value: 'K', x: -2100, y: 1900, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'jk2-pr', deviceType: 'LOGICSTATE', reference: 'PR2', value: '~PR', x: -600, y: 300, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'jk2-clr', deviceType: 'LOGICSTATE', reference: 'CLR2', value: '~CLR', x: -600, y: 2500, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'jk2-pq', deviceType: 'LOGICPROBE_BIG', reference: 'Q2', value: 'Q', x: 2600, y: 900, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'jk2-pqn', deviceType: 'LOGICPROBE_BIG', reference: 'QN2', value: '~Q', x: 2600, y: 1900, rotation: 0, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    // Section A wires
+    { id: 'jk1-w1', points: [{ x: -2100, y: -1800 }, { x: -1700, y: -1800 }, { x: -1700, y: -1600 }, { x: -1300, y: -1600 }] },
+    { id: 'jk1-w2', points: [{ x: -2100, y: -1400 }, { x: -100, y: -1400 }] },
+    { id: 'jk1-w3', points: [{ x: -2100, y: -1000 }, { x: -1700, y: -1000 }, { x: -1700, y: -1200 }, { x: -1300, y: -1200 }] },
+    { id: 'jk1-w4', points: [{ x: -500, y: -1700 }, { x: -300, y: -1700 }, { x: -300, y: -1600 }, { x: -100, y: -1600 }] },
+    { id: 'jk1-w5', points: [{ x: -500, y: -1100 }, { x: -300, y: -1100 }, { x: -300, y: -1200 }, { x: -100, y: -1200 }] },
+    { id: 'jk1-w6', points: [{ x: 0, y: -2100 }, { x: 500, y: -2100 }, { x: 500, y: -2000 }] },
+    { id: 'jk1-w7', points: [{ x: 0, y: -700 }, { x: 500, y: -700 }, { x: 500, y: -800 }] },
+    { id: 'jk1-w8', points: [{ x: 1100, y: -1600 }, { x: 1500, y: -1600 }, { x: 1500, y: -1700 }, { x: 1700, y: -1700 }] },
+    { id: 'jk1-w9', points: [{ x: 1100, y: -1200 }, { x: 1500, y: -1200 }, { x: 1500, y: -1100 }, { x: 1700, y: -1100 }] },
+    { id: 'jk1-w10', points: [{ x: 1300, y: -1600 }, { x: 1300, y: -2300 }, { x: -1500, y: -2300 }, { x: -1500, y: -1800 }, { x: -1300, y: -1800 }] },
+    { id: 'jk1-w11', points: [{ x: 1300, y: -1200 }, { x: 1300, y: -500 }, { x: -1500, y: -500 }, { x: -1500, y: -1000 }, { x: -1300, y: -1000 }] },
+
+    // Section B: All-7410 JKFF
+    { id: 'jk2-w1', points: [{ x: -1800, y: 900 }, { x: -1000, y: 900 }] },
+    { id: 'jk2-w2', points: [{ x: -1800, y: 1400 }, { x: -1300, y: 1400 }, { x: -1300, y: 1000 }, { x: -1000, y: 1000 }] },
+    { id: 'jk2-w3', points: [{ x: -1300, y: 1400 }, { x: -1300, y: 1800 }, { x: -1000, y: 1800 }] },
+    { id: 'jk2-w4', points: [{ x: -1800, y: 1900 }, { x: -1000, y: 1900 }] },
+    { id: 'jk2-w5', points: [{ x: -300, y: 300 }, { x: 200, y: 300 }, { x: 200, y: 800 }, { x: 400, y: 800 }] },
+    { id: 'jk2-w6', points: [{ x: -300, y: 2500 }, { x: 200, y: 2500 }, { x: 200, y: 2000 }, { x: 400, y: 2000 }] },
+    { id: 'jk2-w7', points: [{ x: -200, y: 900 }, { x: 400, y: 900 }] },
+    { id: 'jk2-w8', points: [{ x: -200, y: 1900 }, { x: 400, y: 1900 }] },
+    { id: 'jk2-w9', points: [{ x: 1200, y: 900 }, { x: 2200, y: 900 }] },
+    { id: 'jk2-w10', points: [{ x: 1200, y: 1900 }, { x: 2200, y: 1900 }] },
+    { id: 'jk2-w11', points: [{ x: 1500, y: 900 }, { x: 1500, y: 1300 }, { x: 100, y: 1300 }, { x: 100, y: 1800 }, { x: 400, y: 1800 }] },
+    { id: 'jk2-w12', points: [{ x: 1700, y: 1900 }, { x: 1700, y: 1500 }, { x: 200, y: 1500 }, { x: 200, y: 1000 }, { x: 400, y: 1000 }] },
+    { id: 'jk2-w13', points: [{ x: 1900, y: 900 }, { x: 1900, y: 2800 }, { x: -1500, y: 2800 }, { x: -1500, y: 2000 }, { x: -1000, y: 2000 }] },
+    { id: 'jk2-w14', points: [{ x: 2000, y: 1900 }, { x: 2000, y: 0 }, { x: -1500, y: 0 }, { x: -1500, y: 800 }, { x: -1000, y: 800 }] },
+  ],
+  junctions: [
+    { id: 'jk1-j1', x: 1300, y: -1600 },
+    { id: 'jk1-j2', x: 1300, y: -1200 },
+    { id: 'jk2-j1', x: -1300, y: 1400 },
+    { id: 'jk2-j2', x: 1500, y: 900 },
+    { id: 'jk2-j3', x: 1700, y: 1900 },
+    { id: 'jk2-j4', x: 1900, y: 900 },
+    { id: 'jk2-j5', x: 2000, y: 1900 },
+  ],
+  wireLabels: [],
+  annotations: [
+    { id: 'jk-t1', x: -2400, y: -2650, text: 'آزمایش ۳: ساخت فلیپ‌فلاپ JK با R-S F.F. و دو گیت 7408 (AND)', fontSize: 15, color: '#000080' },
+    { id: 'jk-t2', x: -2400, y: -280, text: 'سؤال آزمایش ۳: فلیپ‌فلاپ JK تنها با استفاده از ۴ گیت سه ورودی 7410 (NAND سه ورودی)', fontSize: 14, color: '#0f172a' },
+  ],
+};
+
+export const CLOCKED_RS_PROTEUS_DEMO_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Clocked RS Flip-Flop (Proteus Live Demo: 7400 + 7410 + CLOCK)',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    { id: 'vrs-u2a', deviceType: '7400', reference: 'U2:A', value: '7400', x: -600, y: -700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'vrs-u2b', deviceType: '7400', reference: 'U2:B', value: '7400', x: -600, y: 700, rotation: 0, mirrorX: false, mirrorY: false, pinNumbers: { A: '4', B: '5', Q: '6' } },
+    { id: 'vrs-u1a', deviceType: '7410', reference: 'U1:A', value: '7410', x: 1200, y: -700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'vrs-u1b', deviceType: '7410', reference: 'U1:B', value: '7410', x: 1200, y: 700, rotation: 0, mirrorX: false, mirrorY: false, pinNumbers: { A: '3', B: '4', C: '5', Q: '6' } },
+    { id: 'vrs-s', deviceType: 'LOGICSTATE', reference: 'S', value: 'S', x: -1900, y: -800, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'vrs-clk', deviceType: 'CLOCK', reference: 'CLK', value: '1Hz', x: -2200, y: 0, rotation: 0, mirrorX: false, mirrorY: false, state: { frequencyHz: 1 }, hideReference: true, hideValue: true },
+    { id: 'vrs-r', deviceType: 'LOGICSTATE', reference: 'R', value: 'R', x: -1900, y: 800, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 }, hideReference: true, hideValue: true },
+    { id: 'vrs-pr', deviceType: 'LOGICSTATE', reference: '~PR', value: '~PR', x: 100, y: -1000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 }, hideReference: true, hideValue: true },
+    { id: 'vrs-clr', deviceType: 'LOGICSTATE', reference: '~CLR', value: '~CLR', x: 100, y: 900, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 }, hideReference: true, hideValue: true },
+    { id: 'vrs-pq', deviceType: 'LOGICPROBE', reference: 'Q', value: 'Q', x: 2700, y: -700, rotation: 0, mirrorX: false, mirrorY: false, hideReference: true, hideValue: true },
+    { id: 'vrs-pqn', deviceType: 'LOGICPROBE', reference: '~Q', value: '~Q', x: 2700, y: 700, rotation: 0, mirrorX: false, mirrorY: false, hideReference: true, hideValue: true },
+  ],
+  wires: [
+    { id: 'vrs-w1', points: [{ x: -1600, y: -800 }, { x: -1000, y: -800 }] },
+    { id: 'vrs-w2', points: [{ x: -1000, y: -600 }, { x: -1400, y: -600 }, { x: -1400, y: 600 }, { x: -1000, y: 600 }] },
+    { id: 'vrs-w3', points: [{ x: -1900, y: 0 }, { x: -1400, y: 0 }] },
+    { id: 'vrs-w4', points: [{ x: -1600, y: 800 }, { x: -1000, y: 800 }] },
+    { id: 'vrs-w5', points: [{ x: 400, y: -1000 }, { x: 600, y: -1000 }, { x: 600, y: -800 }, { x: 800, y: -800 }] },
+    { id: 'vrs-w6', points: [{ x: 400, y: 900 }, { x: 600, y: 900 }, { x: 600, y: 800 }, { x: 800, y: 800 }] },
+    { id: 'vrs-w7', points: [{ x: -200, y: -700 }, { x: 800, y: -700 }] },
+    { id: 'vrs-w8', points: [{ x: -200, y: 700 }, { x: 800, y: 700 }] },
+    { id: 'vrs-w9', points: [{ x: 1600, y: -700 }, { x: 2400, y: -700 }] },
+    { id: 'vrs-w10', points: [{ x: 1600, y: 700 }, { x: 2400, y: 700 }] },
+    { id: 'vrs-w11', points: [{ x: 800, y: 600 }, { x: 2100, y: -700 }] },
+    { id: 'vrs-w12', points: [{ x: 800, y: -600 }, { x: 2100, y: 700 }] },
+  ],
+  junctions: [
+    { id: 'vrs-j1', x: -1400, y: 0 },
+    { id: 'vrs-j2', x: 2100, y: -700 },
+    { id: 'vrs-j3', x: 2100, y: 700 },
+  ],
+  wireLabels: [],
+  annotations: [],
+};
+
 export const BLANK_PROJECT: SchematicProject = {
   version: '8.13',
   title: 'New Schematic',
@@ -2641,6 +2998,36 @@ export const BLANK_PROJECT: SchematicProject = {
 };
 
 export const SAMPLE_CIRCUITS: SampleCircuitEntry[] = [
+  {
+    id: 'clocked-rs-proteus-demo',
+    name: 'فلیپ‌فلاپ RS کلاک‌دار (مدار ویدیوی پروتئوس: U2:A/B 7400 + U1:A/B 7410 + CLOCK)',
+    subtitle: 'Exact Proteus live schematic with CLOCK, 7400 (U2:A/U2:B), 7410 (U1:A/U1:B), ~PR/~CLR & diagonal latch feedback',
+    project: CLOCKED_RS_PROTEUS_DEMO_SAMPLE,
+  },
+  {
+    id: 'flipflop-rs-clocked-lab1',
+    name: 'آزمایش ۱: فلیپ‌فلاپ RS کلاک‌دار (7400 + 7410 & R-S F.F.)',
+    subtitle: 'Clocked RS Flip-Flop block (RSFF_CLK) + Gate-Level (2× 7400 + 2× 7410) with ~PR & ~CLR',
+    project: FLIPFLOP_RS_CLOCKED_LAB1_SAMPLE,
+  },
+  {
+    id: 'flipflop-d-clocked-shift-lab2',
+    name: 'آزمایش ۲: فلیپ‌فلاپ D کلاک‌دار و شیفت رجیستر ۴ بیتی',
+    subtitle: 'Clocked DFF (7400 + 7410 + 7404) & 4-Bit Left Shift Register (4× 74LS74)',
+    project: FLIPFLOP_D_CLOCKED_SHIFT_LAB2_SAMPLE,
+  },
+  {
+    id: 'flipflop-d-6nand-edge-lab2',
+    name: 'آزمایش ۲ (سؤال ۳): فلیپ‌فلاپ D حساس به لبه با ۶ گیت NAND',
+    subtitle: '6-NAND Positive-Edge-Triggered D Flip-Flop (5× 7400 + 1× 7410)',
+    project: FLIPFLOP_D_6NAND_EDGE_LAB2_SAMPLE,
+  },
+  {
+    id: 'flipflop-jk-7410-lab3',
+    name: 'آزمایش ۳: فلیپ‌فلاپ JK با RSFF و گیت‌های 7410',
+    subtitle: 'JKFF using RSFF_CLK + 2× 7408 AND gates & All-7410 4-Gate JKFF (Exp 3 Question)',
+    project: FLIPFLOP_JK_7410_LAB3_SAMPLE,
+  },
   {
     id: 'bcd-adder-lab5',
     name: 'آزمایش ۵ (شکل ۲-۵۴): جمع‌کننده BCD با 4008 و 7447',

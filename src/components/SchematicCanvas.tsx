@@ -377,7 +377,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           ctx.font = '44px "JetBrains Mono", monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(pin.number, 0, 0);
+          ctx.fillText(comp.pinNumbers?.[pin.id] ?? pin.number, 0, 0);
           ctx.restore();
         }
       }
@@ -744,13 +744,20 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         case 'CLOCK':
         case 'GENERATOR_BOX': {
           const outLevel = readPin('OUT');
+          const isSquareClock = comp.deviceType === 'CLOCK';
           ctx.fillStyle = outLevel === 1 ? (theme.mode === 'dark' ? '#7f1d1d' : '#fee2e2') : fill;
-          ctx.beginPath();
-          ctx.arc(0, 0, 145, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.strokeStyle = cTheme.pinText;
-          ctx.fillStyle = cTheme.pinText;
+          if (isSquareClock) {
+            ctx.strokeStyle = isSelected ? cTheme.compSelected : '#991b1b';
+            ctx.fillRect(-145, -145, 290, 290);
+            ctx.strokeRect(-145, -145, 290, 290);
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, 145, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.strokeStyle = isSquareClock ? '#991b1b' : cTheme.pinText;
+          ctx.fillStyle = isSquareClock ? '#991b1b' : cTheme.pinText;
           ctx.lineWidth = 14;
           if (comp.deviceType === 'GEN_DC') {
             ctx.font = 'bold 90px "JetBrains Mono", monospace';
@@ -773,12 +780,14 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
             ctx.fillText('101', 0, 4);
           } else {
             ctx.beginPath();
-            ctx.moveTo(-85, 40);
-            ctx.lineTo(-85, -40);
-            ctx.lineTo(0, -40);
-            ctx.lineTo(0, 40);
-            ctx.lineTo(85, 40);
-            ctx.lineTo(85, -40);
+            ctx.moveTo(-95, 50);
+            ctx.lineTo(-65, 50);
+            ctx.lineTo(-65, -50);
+            ctx.lineTo(0, -50);
+            ctx.lineTo(0, 50);
+            ctx.lineTo(65, 50);
+            ctx.lineTo(65, -50);
+            ctx.lineTo(95, -50);
             ctx.stroke();
           }
           break;
@@ -1085,6 +1094,14 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
               ctx.fillText(pin.name, pin.dx, hh - 20);
             }
           }
+          if (comp.deviceType === 'RSFF_CLK') {
+            ctx.fillStyle = cTheme.pinText;
+            ctx.font = 'bold 58px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('R-S', 18, -50);
+            ctx.fillText('F.F.', 18, 35);
+          }
           break;
         }
       }
@@ -1114,9 +1131,16 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         }
       } else {
         const isSevenSeg = def.shape === '7SEG' || def.shape === '7SEG_BCD';
+        const hasCenterTopPin =
+          def.shape === 'IC_BOX' &&
+          comp.rotation === 0 &&
+          def.pins.some((p) => p.side === 'top' && Math.abs(p.dx) < 120);
+        const hasCenterBottomPin =
+          def.shape === 'IC_BOX' &&
+          comp.rotation === 0 &&
+          def.pins.some((p) => p.side === 'bottom' && Math.abs(p.dx) < 120);
         const labelX = isSevenSeg ? comp.x - 65 : comp.x;
         ctx.font = 'bold 64px "JetBrains Mono", monospace';
-        ctx.textAlign = isSevenSeg ? 'right' : 'center';
         if (
           !comp.hideReference &&
           comp.reference &&
@@ -1125,22 +1149,32 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           !isTerminal
         ) {
           ctx.fillStyle = cTheme.refText;
+          ctx.textAlign = isSevenSeg ? 'right' : hasCenterTopPin ? 'left' : 'center';
           ctx.textBaseline = 'bottom';
-          ctx.fillText(comp.reference, labelX, bounds.minY - 25);
+          ctx.fillText(
+            comp.reference,
+            hasCenterTopPin ? comp.x + 85 : labelX,
+            bounds.minY - 25
+          );
         }
         if (
           !comp.hideValue &&
           comp.value &&
-          def.shape !== 'LOGICSTATE' &&
           def.shape !== 'GROUND' &&
+          def.shape !== 'LOGICSTATE' &&
           !(def.shape === 'POWER' && comp.value === '+5V')
         ) {
           ctx.fillStyle = isTerminal ? '#000099' : cTheme.valueText;
+          ctx.textAlign = isSevenSeg ? 'right' : hasCenterBottomPin ? 'left' : 'center';
           ctx.textBaseline = def.shape === 'POWER' ? 'bottom' : isTerminal ? 'middle' : 'top';
           ctx.font = isTerminal ? 'bold 56px "JetBrains Mono", monospace' : '60px "JetBrains Mono", monospace';
           const valY =
             def.shape === 'POWER' ? bounds.minY - 32 : isTerminal ? comp.y + 4 : bounds.maxY + 25;
-          ctx.fillText(comp.value, labelX, valY);
+          ctx.fillText(
+            comp.value,
+            hasCenterBottomPin ? comp.x + 85 : labelX,
+            valY
+          );
         }
       }
 

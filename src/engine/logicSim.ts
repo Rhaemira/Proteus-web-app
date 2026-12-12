@@ -417,10 +417,10 @@ export function stepSimulation(
       const freq = Math.max(0.2, comp.state?.frequencyHz ?? 2);
       const stepIdx = Math.floor((simTimeMs / 1000) * freq) % bits.length;
       drivenOutputs.set(pinKey(comp.id, 'OUT'), bits[stepIdx] === '1' ? 1 : 0);
-    } else if (comp.deviceType === 'DCLOCK') {
+    } else if (comp.deviceType === 'DCLOCK' || comp.deviceType === 'CLOCK') {
       const freq = Math.max(
         0.1,
-        comp.state?.frequencyHz ?? getDeviceDef('DCLOCK')?.defaultFrequencyHz ?? 1
+        comp.state?.frequencyHz ?? getDeviceDef(comp.deviceType)?.defaultFrequencyHz ?? 1
       );
       const periodMs = 1000 / freq;
       const phase = (simTimeMs % periodMs) / periodMs;
@@ -433,17 +433,88 @@ export function stepSimulation(
     }
   }
 
+  // Identify nets attached to passive resistors so fast single-net updates never bypass weak pull-ups
+  const netsWithResistors = new Set<number>();
+  for (const r of resistors) {
+    const n1 = graph.pinToNet.get(pinKey(r.id, '1'));
+    const n2 = graph.pinToNet.get(pinKey(r.id, '2'));
+    if (n1 !== undefined) netsWithResistors.add(n1);
+    if (n2 !== undefined) netsWithResistors.add(n2);
+  }
+
+  // Seed previous tick combinational gate outputs so cross-coupled latches & edge detectors hold state cleanly
+  if (prevSnapshot) {
+    const NON_COMB_SEED = new Set([
+      'POWER',
+      'GROUND',
+      'LOGICSTATE',
+      'GEN_DC',
+      'GEN_DPULSE',
+      'GEN_DPATTERN',
+      'DCLOCK',
+      'CLOCK',
+      'PATTERN_GENERATOR',
+      'RES',
+      '2N2222',
+      'NPN',
+      'SR_LATCH',
+      'RSFF_CLK',
+      'JKFF',
+      '74LS74',
+      '74LS76',
+      'D_FF',
+      '74LS93',
+      '74LS90',
+      '74LS161',
+    ]);
+    for (const comp of components) {
+      if (NON_COMB_SEED.has(comp.deviceType)) continue;
+      const def = getDeviceDef(comp.deviceType);
+      if (!def) continue;
+      for (const pin of def.pins) {
+        if (pin.direction !== 'output') continue;
+        const pk = pinKey(comp.id, pin.id);
+        const prevVal = prevPinLevels[pk];
+        if (prevVal === 0 || prevVal === 1) {
+          drivenOutputs.set(pk, prevVal);
+        }
+      }
+    }
+  }
+
+  const frozenSteerOutputs = new Map<string, LogicLevel>();
+
   // Helper to evaluate combinational gates (and optionally apply async SET/RESET on flip-flops)
   const runCombinationalSettle = (allowAsyncFfClear: boolean) => {
     let netValues = resolveNets();
-    for (let pass = 0; pass < 16; pass++) {
+    for (let pass = 0; pass < 15; pass++) {
       let changed = false;
 
       const setOut = (compId: string, pid: string, level: LogicLevel) => {
         const k = pinKey(compId, pid);
-        if (drivenOutputs.get(k) !== level) {
-          drivenOutputs.set(k, level);
+        const effLevel = frozenSteerOutputs.get(k) ?? level;
+        if (drivenOutputs.get(k) !== effLevel) {
+          drivenOutputs.set(k, effLevel);
           changed = true;
+          const netId = graph.pinToNet.get(k);
+          if (netId !== undefined && !netsWithResistors.has(netId)) {
+            const pkeys = graph.netPins.get(netId) ?? [];
+            let has0 = false;
+            let has1 = false;
+            let hasX = false;
+            for (const pk of pkeys) {
+              const drv = drivenOutputs.get(pk);
+              if (drv === 1) has1 = true;
+              else if (drv === 0) has0 = true;
+              else if (drv === 'X') hasX = true;
+            }
+            const resolved: LogicLevel =
+              hasX || (has0 && has1) ? 'X' : has1 ? 1 : has0 ? 0 : 'Z';
+            netValues.set(netId, resolved);
+            for (const pk of pkeys) {
+              currentPinLevels[pk] = resolved;
+            }
+          }
         }
       };
 
@@ -470,7 +541,8 @@ export function stepSimulation(
             setOut(comp.id, 'Q', evalNand(inputLevels.map(toBool)));
             break;
           }
-          case '7400': {
+          case '7400':
+          case '7410': {
             // Standard TTL: open ('Z') input floats HIGH (1)
             setOut(
               comp.id,
@@ -631,7 +703,8 @@ export function stepSimulation(
           }
           case '74LS74':
           case '74LS76':
-          case 'D_FF': {
+          case 'D_FF':
+          case 'RSFF_CLK': {
             const mem = componentMemory[comp.id];
             if (mem.q === undefined) {
               mem.q = 0;
@@ -883,6 +956,111 @@ export function stepSimulation(
       netValues = resolveNets();
       if (!changed) break;
     }
+
+    // Prevent level-sensitive gate-level JK latches (e.g. 4x 7410) from collapsing to (1,1)
+    // due to intra-tick race-around when J=1, K=1, CLK=1: evaluate steering gates once against prevSnapshot.
+    if (!allowAsyncFfClear && prevSnapshot) {
+      const NAND_TYPES = new Set(['NAND', 'NAND_3', '7400', '74LS00', '7410', '4011']);
+      const TTL_TYPES = new Set(['7400', '7410']);
+      const nandGates = components.filter((c) => NAND_TYPES.has(c.deviceType));
+      const outNetToGate = new Map<number, PlacedComponent>();
+      for (const g of nandGates) {
+        const n = graph.pinToNet.get(pinKey(g.id, 'Q'));
+        if (n !== undefined) outNetToGate.set(n, g);
+      }
+
+      const gateDrivers = (g: PlacedComponent): PlacedComponent[] => {
+        const def = getDeviceDef(g.deviceType);
+        if (!def) return [];
+        const res: PlacedComponent[] = [];
+        for (const p of def.pins) {
+          if (p.direction !== 'input') continue;
+          const net = graph.pinToNet.get(pinKey(g.id, p.id));
+          if (net !== undefined) {
+            const drv = outNetToGate.get(net);
+            if (drv) res.push(drv);
+          }
+        }
+        return res;
+      };
+
+      const isToggled = new Set<string>();
+      for (let i = 0; i < nandGates.length; i++) {
+        const l1 = nandGates[i];
+        if (isToggled.has(l1.id)) continue;
+        const l1Out = drivenOutputs.get(pinKey(l1.id, 'Q'));
+        const l1Prev = prevPinLevels[pinKey(l1.id, 'Q')];
+        if (l1Out !== 1 || (l1Prev !== 0 && l1Prev !== 1)) continue;
+
+        const l1Drvs = gateDrivers(l1);
+        for (let j = i + 1; j < nandGates.length; j++) {
+          const l2 = nandGates[j];
+          if (isToggled.has(l2.id)) continue;
+          const l2Out = drivenOutputs.get(pinKey(l2.id, 'Q'));
+          const l2Prev = prevPinLevels[pinKey(l2.id, 'Q')];
+          if (l2Out !== 1 || (l2Prev !== 0 && l2Prev !== 1) || l1Prev === l2Prev) continue;
+
+          const l2Drvs = gateDrivers(l2);
+          // Must be mutually cross-coupled (L1 reads L2 and L2 reads L1)
+          if (!l1Drvs.some((d) => d.id === l2.id) || !l2Drvs.some((d) => d.id === l1.id)) continue;
+
+          // Find steering gate G1 -> L1 (reading L2) and G2 -> L2 (reading L1)
+          const g1 = l1Drvs.find((d) => d.id !== l2.id && gateDrivers(d).some((gd) => gd.id === l2.id));
+          const g2 = l2Drvs.find((d) => d.id !== l1.id && gateDrivers(d).some((gd) => gd.id === l1.id));
+          if (!g1 || !g2 || g1.id === g2.id) continue;
+
+          // Ensure all other inputs to L1 and L2 (e.g. ~PR, ~CLR) are currently HIGH (1)
+          const otherInputsHigh = (latch: PlacedComponent, partner: PlacedComponent, steer: PlacedComponent) => {
+            const def = getDeviceDef(latch.deviceType);
+            if (!def) return false;
+            const partnerNet = graph.pinToNet.get(pinKey(partner.id, 'Q'));
+            const steerNet = graph.pinToNet.get(pinKey(steer.id, 'Q'));
+            for (const p of def.pins) {
+              if (p.direction !== 'input') continue;
+              const n = graph.pinToNet.get(pinKey(latch.id, p.id));
+              if (n === partnerNet || n === steerNet) continue;
+              const lv = currentPinLevels[pinKey(latch.id, p.id)] ?? 'Z';
+              const eff = TTL_TYPES.has(latch.deviceType) && lv === 'Z' ? 1 : lv;
+              if (eff !== 1) return false;
+            }
+            return true;
+          };
+          if (!otherInputsHigh(l1, l2, g1) || !otherInputsHigh(l2, l1, g2)) continue;
+
+          // Evaluate G1 and G2 using prevPinLevels on the feedback net from L2 / L1
+          const evalSteer = (steer: PlacedComponent, feedbackLatch: PlacedComponent): LogicLevel => {
+            const def = getDeviceDef(steer.deviceType);
+            if (!def) return 'Z';
+            const fbNet = graph.pinToNet.get(pinKey(feedbackLatch.id, 'Q'));
+            const fbPrev = prevPinLevels[pinKey(feedbackLatch.id, 'Q')];
+            const bools = def.pins
+              .filter((p) => p.direction === 'input')
+              .map((p) => {
+                const n = graph.pinToNet.get(pinKey(steer.id, p.id));
+                const lv = n === fbNet ? fbPrev : (currentPinLevels[pinKey(steer.id, p.id)] ?? 'Z');
+                if (TTL_TYPES.has(steer.deviceType) && lv === 'Z') return true;
+                return toBool(lv);
+              });
+            return evalNand(bools);
+          };
+
+          const s1 = evalSteer(g1, l2);
+          const s2 = evalSteer(g2, l1);
+          if ((s1 === 0 && s2 === 1) || (s1 === 1 && s2 === 0)) {
+            frozenSteerOutputs.set(pinKey(g1.id, 'Q'), s1);
+            frozenSteerOutputs.set(pinKey(g2.id, 'Q'), s2);
+            drivenOutputs.set(pinKey(g1.id, 'Q'), s1);
+            drivenOutputs.set(pinKey(g2.id, 'Q'), s2);
+            drivenOutputs.set(pinKey(l1.id, 'Q'), s1 === 0 ? 1 : 0);
+            drivenOutputs.set(pinKey(l2.id, 'Q'), s2 === 0 ? 1 : 0);
+            isToggled.add(l1.id);
+            isToggled.add(l2.id);
+            netValues = resolveNets();
+          }
+        }
+      }
+    }
+
     return netValues;
   };
 
@@ -948,6 +1126,38 @@ export function stepSimulation(
           mem.q = 0;
           mem.qn = 1;
         }
+      }
+    } else if (comp.deviceType === 'RSFF_CLK') {
+      const pre = readIn('PRE');
+      const clr = readIn('CLR');
+      if (pre === 0 && clr === 0) {
+        mem.q = 1;
+        mem.qn = 1;
+      } else if (pre === 0) {
+        mem.q = 1;
+        mem.qn = 0;
+      } else if (clr === 0) {
+        mem.q = 0;
+        mem.qn = 1;
+      } else if (readIn('CLK') === 1) {
+        const s = readIn('S') === 1;
+        const r = readIn('R') === 1;
+        if (s && r) {
+          mem.q = 1;
+          mem.qn = 1;
+        } else if (s) {
+          mem.q = 1;
+          mem.qn = 0;
+        } else if (r) {
+          mem.q = 0;
+          mem.qn = 1;
+        } else if (mem.q === undefined) {
+          mem.q = 0;
+          mem.qn = 1;
+        }
+      } else if (mem.q === undefined) {
+        mem.q = 0;
+        mem.qn = 1;
       }
     } else if (comp.deviceType === 'D_FF') {
       const clkNow = readIn('CLK');

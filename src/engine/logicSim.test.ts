@@ -6,11 +6,16 @@ import {
   BCD_7SEG_CATHODE_BLUE_SAMPLE,
   BCD_ADDER_LAB5_SAMPLE,
   BINARY_COUNTER_LAB4_SAMPLE,
+  CLOCKED_RS_PROTEUS_DEMO_SAMPLE,
   COMPARATOR_7485_7486_SAMPLE,
   COUNTER_7408_PHOTO_SAMPLE,
   COUNTER_7SEG_SAMPLE,
   DECODER_74138_74155_SAMPLE,
   ENCODER_74147_LAB2_SAMPLE,
+  FLIPFLOP_D_6NAND_EDGE_LAB2_SAMPLE,
+  FLIPFLOP_D_CLOCKED_SHIFT_LAB2_SAMPLE,
+  FLIPFLOP_JK_7410_LAB3_SAMPLE,
+  FLIPFLOP_RS_CLOCKED_LAB1_SAMPLE,
   FULL_ADDER_SAMPLE,
   FULL_ADDER_SWITCHES_SAMPLE,
   LOGIC_GATES_74LS_SAMPLE,
@@ -623,5 +628,308 @@ test('Lab 5 (Fig 2-54) BCD Adder (2x 4008 + Correction + 4x 7447) adds BCD digit
   }
 });
 
+test('7410 Triple 3-Input NAND Gate evaluates 3-input truth table and TTL open-HIGH', () => {
+  const comps: PlacedComponent[] = [
+    { id: 'a', deviceType: 'LOGICSTATE', reference: 'A', value: '1', x: -1000, y: -100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'b', deviceType: 'LOGICSTATE', reference: 'B', value: '1', x: -1000, y: 0, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'c', deviceType: 'LOGICSTATE', reference: 'C', value: '1', x: -1000, y: 100, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'u1', deviceType: '7410', reference: 'U1', value: '7410', x: 0, y: 0, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'p', deviceType: 'LOGICPROBE', reference: 'P1', value: 'Y', x: 1000, y: 0, rotation: 0, mirrorX: false, mirrorY: false },
+  ];
+  const wires = [
+    { id: 'w1', points: [{ x: -700, y: -100 }, { x: -400, y: -100 }] },
+    { id: 'w2', points: [{ x: -700, y: 0 }, { x: -400, y: 0 }] },
+    { id: 'w3', points: [{ x: -700, y: 100 }, { x: -400, y: 100 }] },
+    { id: 'w4', points: [{ x: 400, y: 0 }, { x: 700, y: 0 }] },
+  ];
+  let snap = stepSimulation(comps, wires, [], [], null, 50);
+  assert.equal(snap.pinLevels[pinKey('p', 'IN')], 0);
 
+  comps[2].state = { logicValue: 0 };
+  snap = stepSimulation(comps, wires, [], [], snap, 50);
+  assert.equal(snap.pinLevels[pinKey('p', 'IN')], 1);
 
+  // Disconnecting C leaves TTL open input floating HIGH -> NAND(1,1,1)=0
+  const snapOpen = stepSimulation(comps, wires.filter((w) => w.id !== 'w3'), [], [], null, 50);
+  assert.equal(snapOpen.pinLevels[pinKey('p', 'IN')], 0);
+});
+
+test('Exp 1 (IMG_0557/0558): Clocked RS Flip-Flop (RSFF_CLK & 7400+7410) matches Table 1 sequentially', () => {
+  const proj = cloneProject(FLIPFLOP_RS_CLOCKED_LAB1_SAMPLE);
+  const setAll = (clk: 0 | 1, s: 0 | 1, r: 0 | 1, pr: 0 | 1, clr: 0 | 1) => {
+    proj.components.find((c) => c.id === 'rs1-clk')!.state = { logicValue: clk };
+    proj.components.find((c) => c.id === 'rs1-s')!.state = { logicValue: s };
+    proj.components.find((c) => c.id === 'rs1-r')!.state = { logicValue: r };
+    proj.components.find((c) => c.id === 'rs1-pr')!.state = { logicValue: pr };
+    proj.components.find((c) => c.id === 'rs1-clr')!.state = { logicValue: clr };
+    proj.components.find((c) => c.id === 'rsg-clk')!.state = { logicValue: clk };
+    proj.components.find((c) => c.id === 'rsg-s')!.state = { logicValue: s };
+    proj.components.find((c) => c.id === 'rsg-r')!.state = { logicValue: r };
+    proj.components.find((c) => c.id === 'rsg-pr')!.state = { logicValue: pr };
+    proj.components.find((c) => c.id === 'rsg-clr')!.state = { logicValue: clr };
+  };
+  const assertBoth = (s: ReturnType<typeof stepSimulation>, expQ: 0 | 1, expQn: 0 | 1, label: string) => {
+    assert.equal(s.pinLevels[pinKey('rs1-pq', 'IN')], expQ, `RSFF_CLK Q (${label})`);
+    assert.equal(s.pinLevels[pinKey('rs1-pqn', 'IN')], expQn, `RSFF_CLK ~Q (${label})`);
+    assert.equal(s.pinLevels[pinKey('rsg-pq', 'IN')], expQ, `7400+7410 Q (${label})`);
+    assert.equal(s.pinLevels[pinKey('rsg-pqn', 'IN')], expQn, `7400+7410 ~Q (${label})`);
+  };
+
+  // Row 1: CLK=0, PR=1, CLR=1 -> initializes cleanly to complementary state (0,1)
+  setAll(0, 0, 0, 1, 1);
+  let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 50);
+  assert.notEqual(snap.pinLevels[pinKey('rsg-pq', 'IN')], snap.pinLevels[pinKey('rsg-pqn', 'IN')]);
+
+  // Row 2: CLK=1, PR=1, CLR=0 -> Q=0, ~Q=1
+  setAll(1, 0, 0, 1, 0);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 0, 1, 'PR=1,CLR=0');
+
+  // Row 3: CLK=1, PR=0, CLR=1 -> Q=1, ~Q=0
+  setAll(1, 0, 0, 0, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 1, 0, 'PR=0,CLR=1');
+
+  // Row 4: Pulse S=0, R=1 -> Q=0, ~Q=1 and hold after CLK->0
+  setAll(1, 0, 1, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  setAll(0, 0, 1, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 0, 1, 'Reset S=0,R=1 then CLK=0');
+
+  // Row 5: Pulse S=0, R=0 -> hold (0,1)
+  setAll(1, 0, 0, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  setAll(0, 0, 0, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 0, 1, 'Hold S=0,R=0');
+
+  // Row 6: Pulse S=1, R=0 -> Set (1,0) and hold when CLK=0
+  setAll(1, 1, 0, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  setAll(0, 1, 0, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 1, 0, 'Set S=1,R=0 then CLK=0');
+
+  // Row 7: Pulse S=0, R=0 -> hold (1,0)
+  setAll(1, 0, 0, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  setAll(0, 0, 0, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 1, 0, 'Hold after Set');
+
+  // Row 8: Pulse S=0, R=1 -> Reset (0,1)
+  setAll(1, 0, 1, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 0, 1, 'Reset back to 0,1');
+
+  // Row 9: PR=0, CLR=0 -> (1,1)
+  setAll(1, 0, 0, 0, 0);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 1, 1, 'PR=0,CLR=0 invalid');
+
+  // Row 10: PR=1, CLR=1, CLK=1, S=1, R=1 -> (1,1)
+  setAll(1, 1, 1, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 1, 1, 'S=1,R=1,CLK=1 invalid');
+});
+
+test('Exp 2 (IMG_0559): Clocked DFF matches Table 2 & 4-Bit Left Shift Register shifts bits left', () => {
+  const proj = cloneProject(FLIPFLOP_D_CLOCKED_SHIFT_LAB2_SAMPLE);
+  // Start at t=600ms (LOW clock phase of 1Hz DCLOCK)
+  let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 600);
+
+  // Clocked DFF: default CLK=1, D=1, ~PR=1, ~CLR=1 -> Q=1, ~Q=0
+  assert.equal(snap.pinLevels[pinKey('df2-pq', 'IN')], 1);
+  assert.equal(snap.pinLevels[pinKey('df2-pqn', 'IN')], 0);
+
+  // CLK=1, D=0 -> Q=0, ~Q=1; then CLK=0, D=1 -> still holds Q=0
+  proj.components.find((c) => c.id === 'df2-d')!.state = { logicValue: 0 };
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('df2-pq', 'IN')], 0);
+  proj.components.find((c) => c.id === 'df2-clk')!.state = { logicValue: 0 };
+  proj.components.find((c) => c.id === 'df2-d')!.state = { logicValue: 1 };
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('df2-pq', 'IN')], 0, 'Clocked DFF must hold Q=0 when CLK=0');
+
+  // Async ~PR=0 -> Q=1, Async ~CLR=0 -> Q=0 while CLK=0
+  proj.components.find((c) => c.id === 'df2-pr')!.state = { logicValue: 0 };
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('df2-pq', 'IN')], 1);
+  proj.components.find((c) => c.id === 'df2-pr')!.state = { logicValue: 1 };
+  proj.components.find((c) => c.id === 'df2-clr')!.state = { logicValue: 0 };
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('df2-pq', 'IN')], 0);
+
+  // 4-Bit Left Shift Register: clock in pattern 1, 0, 1, 0 -> Q3 Q2 Q1 Q0 = 1010
+  const readShift = (s: typeof snap) =>
+    `${s.pinLevels[pinKey('sr-pq3', 'IN')]}${s.pinLevels[pinKey('sr-pq2', 'IN')]}${s.pinLevels[pinKey('sr-pq1', 'IN')]}${s.pinLevels[pinKey('sr-pq0', 'IN')]}`;
+
+  assert.equal(readShift(snap), '0000');
+  const bits: Array<{ d: 0 | 1; expected: string }> = [
+    { d: 1, expected: '0001' },
+    { d: 0, expected: '0010' },
+    { d: 1, expected: '0101' },
+    { d: 0, expected: '1010' },
+  ];
+  // Currently simTimeMs = 600 + 4*50 = 800 (LOW phase of 1Hz DCLOCK)
+  for (const b of bits) {
+    proj.components.find((c) => c.id === 'sr-din')!.state = { logicValue: b.d };
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 500); // rising edge
+    assert.equal(readShift(snap), b.expected, `Shift register after D_IN=${b.d}`);
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 500); // falling edge
+  }
+
+  // Async ~CLR=0 clears shift register back to 0000
+  proj.components.find((c) => c.id === 'sr-clr')!.state = { logicValue: 0 };
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(readShift(snap), '0000');
+});
+
+test('Exp 2 Q3 (IMG_0559 Bottom): 6-NAND Positive-Edge-Triggered DFF latches strictly on rising CLK edge', () => {
+  const proj = cloneProject(FLIPFLOP_D_6NAND_EDGE_LAB2_SAMPLE);
+  const setCD = (clk: 0 | 1, d: 0 | 1) => {
+    proj.components.find((c) => c.id === 'd6-clk')!.state = { logicValue: clk };
+    proj.components.find((c) => c.id === 'd6-d')!.state = { logicValue: d };
+  };
+
+  // Start CLK=0, D=1
+  setCD(0, 1);
+  let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 50);
+  // Rising edge 0->1 with D=1 -> Q=1, ~Q=0
+  setCD(1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('d6-pq', 'IN')], 1);
+  assert.equal(snap.pinLevels[pinKey('d6-pqn', 'IN')], 0);
+
+  // Change D to 0 while CLK stays 1 -> must remain locked at Q=1, ~Q=0
+  setCD(1, 0);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('d6-pq', 'IN')], 1, 'Must ignore D=0 while CLK stays HIGH');
+  assert.equal(snap.pinLevels[pinKey('d6-pqn', 'IN')], 0);
+
+  // Falling edge CLK 1->0 with D=0 -> still holds Q=1
+  setCD(0, 0);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('d6-pq', 'IN')], 1, 'Must hold Q=1 on falling edge');
+
+  // Rising edge CLK 0->1 with D=0 -> captures Q=0, ~Q=1
+  setCD(1, 0);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('d6-pq', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('d6-pqn', 'IN')], 1);
+
+  // Change D to 1 while CLK stays 1 -> must remain locked at Q=0, ~Q=1
+  setCD(1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('d6-pq', 'IN')], 0, 'Must ignore D=1 while CLK stays HIGH');
+});
+
+test('Exp 3 (IMG_0560): JKFF (RSFF+7408 and All-7410) matches Table 3 (Reset, Hold, Set, Toggle)', () => {
+  const proj = cloneProject(FLIPFLOP_JK_7410_LAB3_SAMPLE);
+  const setJK = (j: 0 | 1, k: 0 | 1, clk: 0 | 1 = 1) => {
+    proj.components.find((c) => c.id === 'jk1-j')!.state = { logicValue: j };
+    proj.components.find((c) => c.id === 'jk1-k')!.state = { logicValue: k };
+    proj.components.find((c) => c.id === 'jk1-clk')!.state = { logicValue: clk };
+    proj.components.find((c) => c.id === 'jk2-j')!.state = { logicValue: j };
+    proj.components.find((c) => c.id === 'jk2-k')!.state = { logicValue: k };
+    proj.components.find((c) => c.id === 'jk2-clk')!.state = { logicValue: clk };
+  };
+  const assertBoth = (s: ReturnType<typeof stepSimulation>, expQ: 0 | 1, expQn: 0 | 1, label: string) => {
+    assert.equal(s.pinLevels[pinKey('jk1-pq', 'IN')], expQ, `RSFF+AND Q (${label})`);
+    assert.equal(s.pinLevels[pinKey('jk1-pqn', 'IN')], expQn, `RSFF+AND ~Q (${label})`);
+    assert.equal(s.pinLevels[pinKey('jk2-pq', 'IN')], expQ, `All-7410 Q (${label})`);
+    assert.equal(s.pinLevels[pinKey('jk2-pqn', 'IN')], expQn, `All-7410 ~Q (${label})`);
+  };
+
+  // Table 3 Row 1: J=0, K=1 -> Reset (0, 1)
+  setJK(0, 1);
+  let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 50);
+  assertBoth(snap, 0, 1, 'J=0,K=1');
+
+  // Row 2: J=0, K=0 -> Hold (0, 1)
+  setJK(0, 0);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 0, 1, 'J=0,K=0 hold 0');
+
+  // Row 3: J=1, K=0 -> Set (1, 0)
+  setJK(1, 0);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 1, 0, 'J=1,K=0');
+
+  // Row 4: J=0, K=0 -> Hold (1, 0)
+  setJK(0, 0);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 1, 0, 'J=0,K=0 hold 1');
+
+  // Row 5: J=0, K=1 -> Reset (0, 1)
+  setJK(0, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 0, 1, 'J=0,K=1 again');
+
+  // Row 6: J=1, K=1 -> Toggle (0,1 -> 1,0)
+  setJK(1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 1, 0, 'J=1,K=1 toggle 0->1');
+
+  // Second step with J=1, K=1 -> Toggle (1,0 -> 0,1)
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assertBoth(snap, 0, 1, 'J=1,K=1 toggle 1->0');
+});
+
+test('Proteus Video Demo: Clocked RS Flip-Flop (U2:A/B 7400 + U1:A/B 7410 + CLOCK) gates S/R on CLK=1 and supports ~PR/~CLR', () => {
+  const proj = cloneProject(CLOCKED_RS_PROTEUS_DEMO_SAMPLE);
+  const setInputs = (s: 0 | 1, r: 0 | 1, pr: 0 | 1 = 1, clr: 0 | 1 = 1) => {
+    proj.components.find((c) => c.id === 'vrs-s')!.state = { logicValue: s };
+    proj.components.find((c) => c.id === 'vrs-r')!.state = { logicValue: r };
+    proj.components.find((c) => c.id === 'vrs-pr')!.state = { logicValue: pr };
+    proj.components.find((c) => c.id === 'vrs-clr')!.state = { logicValue: clr };
+  };
+
+  // t = 50ms -> 1Hz CLOCK is HIGH (1), S=0, R=0 -> holds complementary state
+  let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 50);
+  assert.equal(snap.pinLevels[pinKey('vrs-clk', 'OUT')], 1, '1Hz CLOCK should start HIGH at t=50ms');
+  assert.notEqual(
+    snap.pinLevels[pinKey('vrs-pq', 'IN')],
+    snap.pinLevels[pinKey('vrs-pqn', 'IN')],
+    'Initial state with S=0, R=0 must be complementary'
+  );
+
+  // Set S=1, R=0 while CLOCK=1 -> Q=1, ~Q=0
+  setInputs(1, 0, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('vrs-pq', 'IN')], 1);
+  assert.equal(snap.pinLevels[pinKey('vrs-pqn', 'IN')], 0);
+
+  // Advance to t=550ms -> CLOCK is LOW (0); change S=0, R=1 -> must hold Q=1, ~Q=0
+  setInputs(0, 1, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 450);
+  assert.equal(snap.pinLevels[pinKey('vrs-clk', 'OUT')], 0, '1Hz CLOCK should be LOW at t=550ms');
+  assert.equal(snap.pinLevels[pinKey('vrs-pq', 'IN')], 1, 'Must hold Q=1 when CLOCK=0');
+  assert.equal(snap.pinLevels[pinKey('vrs-pqn', 'IN')], 0);
+
+  // Advance to t=1050ms -> CLOCK is HIGH (1) with S=0, R=1 -> Reset Q=0, ~Q=1
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 500);
+  assert.equal(snap.pinLevels[pinKey('vrs-clk', 'OUT')], 1, '1Hz CLOCK should be HIGH at t=1050ms');
+  assert.equal(snap.pinLevels[pinKey('vrs-pq', 'IN')], 0);
+  assert.equal(snap.pinLevels[pinKey('vrs-pqn', 'IN')], 1);
+
+  // Advance to t=1550ms -> CLOCK=0; test async ~PR=0 -> Q=1, ~Q=0 and ~CLR=0 -> Q=0, ~Q=1
+  setInputs(0, 0, 0, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 500);
+  assert.equal(snap.pinLevels[pinKey('vrs-clk', 'OUT')], 0);
+  assert.equal(snap.pinLevels[pinKey('vrs-pq', 'IN')], 1, '~PR=0 must asynchronously set Q=1');
+  assert.equal(snap.pinLevels[pinKey('vrs-pqn', 'IN')], 0);
+
+  setInputs(0, 0, 1, 0);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(snap.pinLevels[pinKey('vrs-pq', 'IN')], 0, '~CLR=0 must asynchronously clear Q=0');
+  assert.equal(snap.pinLevels[pinKey('vrs-pqn', 'IN')], 1);
+
+  // Advance to t=2050ms -> CLOCK=1 with S=1, R=1 -> invalid NAND latch state (Q=1, ~Q=1)
+  setInputs(1, 1, 1, 1);
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 450);
+  assert.equal(snap.pinLevels[pinKey('vrs-clk', 'OUT')], 1);
+  assert.equal(snap.pinLevels[pinKey('vrs-pq', 'IN')], 1);
+  assert.equal(snap.pinLevels[pinKey('vrs-pqn', 'IN')], 1);
+});
