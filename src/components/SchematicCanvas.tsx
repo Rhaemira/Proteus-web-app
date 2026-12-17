@@ -1073,7 +1073,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
               ctx.fillStyle = cTheme.pinNumber;
               ctx.font = '44px "JetBrains Mono", monospace';
               ctx.textAlign = 'right';
-              ctx.fillText(pin.number, -hw - 35, pin.dy - 28);
+              ctx.fillText(comp.pinNumbers?.[pin.id] ?? pin.number, -hw - 35, pin.dy - 28);
               ctx.font = '56px "JetBrains Mono", monospace';
             } else if (pin.side === 'right') {
               ctx.textAlign = 'right';
@@ -1082,7 +1082,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
               ctx.fillStyle = cTheme.pinNumber;
               ctx.font = '44px "JetBrains Mono", monospace';
               ctx.textAlign = 'left';
-              ctx.fillText(pin.number, hw + 35, pin.dy - 28);
+              ctx.fillText(comp.pinNumbers?.[pin.id] ?? pin.number, hw + 35, pin.dy - 28);
               ctx.font = '56px "JetBrains Mono", monospace';
             } else if (pin.side === 'top') {
               ctx.textAlign = 'center';

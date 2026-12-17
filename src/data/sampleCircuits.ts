@@ -2984,6 +2984,396 @@ export const CLOCKED_RS_PROTEUS_DEMO_SAMPLE: SchematicProject = {
   annotations: [],
 };
 
+/**
+ * Lab Experiment 7 (Asynchronous / Ripple Counters):
+ * Section A: 4-Bit Asynchronous Up Counter (4x 7476, Q -> ~CLK, counts 0..15)
+ * Section B: 4-Bit Asynchronous Down Counter (4x 7476, ~Q -> ~CLK, counts 15..0)
+ */
+export const ASYNC_COUNTER_UP_DOWN_7476_LAB7_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Exp 7: 4-Bit Asynchronous Up & Down Counters (7476)',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    // Section A: 4-Bit Async UP Counter (y = -1500)
+    { id: 'up-u1', deviceType: '7476', reference: 'U1', value: '7476', x: -2600, y: -1500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'up-u2', deviceType: '7476', reference: 'U2', value: '7476', x: -1000, y: -1500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'up-u3', deviceType: '7476', reference: 'U3', value: '7476', x: 600, y: -1500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'up-u4', deviceType: '7476', reference: 'U4', value: '7476', x: 2200, y: -1500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'up-clk', deviceType: 'CLOCK', reference: 'CLK1', value: '2Hz', x: -3800, y: -1500, rotation: 0, mirrorX: false, mirrorY: false, state: { frequencyHz: 2 } },
+    { id: 'up-clr', deviceType: 'LOGICSTATE', reference: 'CLR1', value: '~CLR', x: -3800, y: -900, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'up-vcc', deviceType: 'POWER', reference: 'VCC1', value: '+5V', x: -3400, y: -2400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'up-pq0', deviceType: 'LOGICPROBE', reference: 'Q0', value: 'Q0', x: -1900, y: -2600, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'up-pq1', deviceType: 'LOGICPROBE', reference: 'Q1', value: 'Q1', x: -300, y: -2600, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'up-pq2', deviceType: 'LOGICPROBE', reference: 'Q2', value: 'Q2', x: 1300, y: -2600, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'up-pq3', deviceType: 'LOGICPROBE', reference: 'Q3', value: 'Q3', x: 2900, y: -2600, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'up-seg', deviceType: '7SEG-BCD', reference: 'DS1', value: 'UP (0-F)', x: 3900, y: -1500, rotation: 0, mirrorX: false, mirrorY: false },
+
+    // Section B: 4-Bit Async DOWN Counter (y = 1400)
+    { id: 'dn-u5', deviceType: '7476', reference: 'U5', value: '7476', x: -2600, y: 1400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'dn-u6', deviceType: '7476', reference: 'U6', value: '7476', x: -1000, y: 1400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'dn-u7', deviceType: '7476', reference: 'U7', value: '7476', x: 600, y: 1400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'dn-u8', deviceType: '7476', reference: 'U8', value: '7476', x: 2200, y: 1400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'dn-clk', deviceType: 'CLOCK', reference: 'CLK2', value: '2Hz', x: -3800, y: 1400, rotation: 0, mirrorX: false, mirrorY: false, state: { frequencyHz: 2 } },
+    { id: 'dn-clr', deviceType: 'LOGICSTATE', reference: 'CLR2', value: '~CLR', x: -3800, y: 2000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'dn-vcc', deviceType: 'POWER', reference: 'VCC2', value: '+5V', x: -3400, y: 500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'dn-pq0', deviceType: 'LOGICPROBE', reference: 'DQ0', value: 'Q0', x: -1900, y: 300, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'dn-pq1', deviceType: 'LOGICPROBE', reference: 'DQ1', value: 'Q1', x: -300, y: 300, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'dn-pq2', deviceType: 'LOGICPROBE', reference: 'DQ2', value: 'Q2', x: 1300, y: 300, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'dn-pq3', deviceType: 'LOGICPROBE', reference: 'DQ3', value: 'Q3', x: 2900, y: 300, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'dn-seg', deviceType: '7SEG-BCD', reference: 'DS2', value: 'DOWN (F-0)', x: 3900, y: 1400, rotation: 0, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    // Section A: Clock & Ripple Chain (Q -> ~CLK)
+    { id: 'up-w1', points: [{ x: -3500, y: -1500 }, { x: -3200, y: -1500 }] },
+    { id: 'up-w2', points: [{ x: -2000, y: -1700 }, { x: -1900, y: -1700 }, { x: -1900, y: -1500 }, { x: -1600, y: -1500 }] },
+    { id: 'up-w3', points: [{ x: -400, y: -1700 }, { x: -300, y: -1700 }, { x: -300, y: -1500 }, { x: 0, y: -1500 }] },
+    { id: 'up-w4', points: [{ x: 1200, y: -1700 }, { x: 1300, y: -1700 }, { x: 1300, y: -1500 }, { x: 1600, y: -1500 }] },
+    // Section A: VCC (+5V) rail at y=-2200 -> ~PRE, J, K
+    { id: 'up-w5', points: [{ x: -3400, y: -2200 }, { x: 2200, y: -2200 }] },
+    { id: 'up-w6', points: [{ x: -3400, y: -2200 }, { x: -3400, y: -1300 }, { x: -3200, y: -1300 }] },
+    { id: 'up-w7', points: [{ x: -3400, y: -1700 }, { x: -3200, y: -1700 }] },
+    { id: 'up-w8', points: [{ x: -1800, y: -2200 }, { x: -1800, y: -1300 }, { x: -1600, y: -1300 }] },
+    { id: 'up-w9', points: [{ x: -1800, y: -1700 }, { x: -1600, y: -1700 }] },
+    { id: 'up-w10', points: [{ x: -200, y: -2200 }, { x: -200, y: -1300 }, { x: 0, y: -1300 }] },
+    { id: 'up-w11', points: [{ x: -200, y: -1700 }, { x: 0, y: -1700 }] },
+    { id: 'up-w12', points: [{ x: 1400, y: -2200 }, { x: 1400, y: -1300 }, { x: 1600, y: -1300 }] },
+    { id: 'up-w13', points: [{ x: 1400, y: -1700 }, { x: 1600, y: -1700 }] },
+    // Section A: ~CLR bus at y=-900
+    { id: 'up-w14', points: [{ x: -3500, y: -900 }, { x: 2200, y: -900 }] },
+    // Section A: Probes (up to y=-2300) & 7SEG-BCD bus (y=-700,-600,-500)
+    { id: 'up-w15', points: [{ x: -1900, y: -2300 }, { x: -1900, y: -1700 }] },
+    { id: 'up-w16', points: [{ x: -300, y: -2300 }, { x: -300, y: -1700 }] },
+    { id: 'up-w17', points: [{ x: 1300, y: -2300 }, { x: 1300, y: -1700 }] },
+    { id: 'up-w18', points: [{ x: 2900, y: -2300 }, { x: 2900, y: -1700 }] },
+    { id: 'up-w19', points: [{ x: -1900, y: -1500 }, { x: -1900, y: -700 }, { x: 3300, y: -700 }, { x: 3300, y: -1800 }, { x: 3400, y: -1800 }] },
+    { id: 'up-w20', points: [{ x: -300, y: -1500 }, { x: -300, y: -600 }, { x: 3200, y: -600 }, { x: 3200, y: -1600 }, { x: 3400, y: -1600 }] },
+    { id: 'up-w21', points: [{ x: 1300, y: -1500 }, { x: 1300, y: -500 }, { x: 3100, y: -500 }, { x: 3100, y: -1400 }, { x: 3400, y: -1400 }] },
+    { id: 'up-w22', points: [{ x: 2800, y: -1700 }, { x: 3000, y: -1700 }, { x: 3000, y: -1200 }, { x: 3400, y: -1200 }] },
+
+    // Section B: Clock & Ripple Chain (~Q -> ~CLK)
+    { id: 'dn-w1', points: [{ x: -3500, y: 1400 }, { x: -3200, y: 1400 }] },
+    { id: 'dn-w2', points: [{ x: -2000, y: 1600 }, { x: -1900, y: 1600 }, { x: -1900, y: 1400 }, { x: -1600, y: 1400 }] },
+    { id: 'dn-w3', points: [{ x: -400, y: 1600 }, { x: -300, y: 1600 }, { x: -300, y: 1400 }, { x: 0, y: 1400 }] },
+    { id: 'dn-w4', points: [{ x: 1200, y: 1600 }, { x: 1300, y: 1600 }, { x: 1300, y: 1400 }, { x: 1600, y: 1400 }] },
+    // Section B: VCC (+5V) rail at y=700 -> ~PRE, J, K
+    { id: 'dn-w5', points: [{ x: -3400, y: 700 }, { x: 2200, y: 700 }] },
+    { id: 'dn-w6', points: [{ x: -3400, y: 700 }, { x: -3400, y: 1600 }, { x: -3200, y: 1600 }] },
+    { id: 'dn-w7', points: [{ x: -3400, y: 1200 }, { x: -3200, y: 1200 }] },
+    { id: 'dn-w8', points: [{ x: -1800, y: 700 }, { x: -1800, y: 1600 }, { x: -1600, y: 1600 }] },
+    { id: 'dn-w9', points: [{ x: -1800, y: 1200 }, { x: -1600, y: 1200 }] },
+    { id: 'dn-w10', points: [{ x: -200, y: 700 }, { x: -200, y: 1600 }, { x: 0, y: 1600 }] },
+    { id: 'dn-w11', points: [{ x: -200, y: 1200 }, { x: 0, y: 1200 }] },
+    { id: 'dn-w12', points: [{ x: 1400, y: 700 }, { x: 1400, y: 1600 }, { x: 1600, y: 1600 }] },
+    { id: 'dn-w13', points: [{ x: 1400, y: 1200 }, { x: 1600, y: 1200 }] },
+    // Section B: ~CLR bus at y=2000
+    { id: 'dn-w14', points: [{ x: -3500, y: 2000 }, { x: 2200, y: 2000 }] },
+    // Section B: Probes (up to y=600) & 7SEG-BCD bus (y=2200,2300,2400)
+    { id: 'dn-w15', points: [{ x: -2000, y: 1200 }, { x: -1900, y: 1200 }, { x: -1900, y: 600 }] },
+    { id: 'dn-w16', points: [{ x: -400, y: 1200 }, { x: -300, y: 1200 }, { x: -300, y: 600 }] },
+    { id: 'dn-w17', points: [{ x: 1200, y: 1200 }, { x: 1300, y: 1200 }, { x: 1300, y: 600 }] },
+    { id: 'dn-w18', points: [{ x: 2800, y: 1200 }, { x: 2900, y: 1200 }, { x: 2900, y: 600 }] },
+    { id: 'dn-w19', points: [{ x: -1900, y: 1200 }, { x: -1900, y: 1300 }, { x: -1700, y: 1300 }, { x: -1700, y: 2200 }, { x: 3300, y: 2200 }, { x: 3300, y: 1100 }, { x: 3400, y: 1100 }] },
+    { id: 'dn-w20', points: [{ x: -300, y: 1200 }, { x: -300, y: 1300 }, { x: -100, y: 1300 }, { x: -100, y: 2300 }, { x: 3200, y: 2300 }, { x: 3200, y: 1300 }, { x: 3400, y: 1300 }] },
+    { id: 'dn-w21', points: [{ x: 1300, y: 1200 }, { x: 1300, y: 1300 }, { x: 1500, y: 1300 }, { x: 1500, y: 2400 }, { x: 3100, y: 2400 }, { x: 3100, y: 1500 }, { x: 3400, y: 1500 }] },
+    { id: 'dn-w22', points: [{ x: 2900, y: 1200 }, { x: 3000, y: 1200 }, { x: 3000, y: 1700 }, { x: 3400, y: 1700 }] },
+  ],
+  junctions: [
+    { id: 'up-j1', x: -3400, y: -2200 },
+    { id: 'up-j2', x: -1800, y: -2200 },
+    { id: 'up-j3', x: -200, y: -2200 },
+    { id: 'up-j4', x: 1400, y: -2200 },
+    { id: 'up-j5', x: -3400, y: -1700 },
+    { id: 'up-j6', x: -1800, y: -1700 },
+    { id: 'up-j7', x: -200, y: -1700 },
+    { id: 'up-j8', x: 1400, y: -1700 },
+    { id: 'up-j9', x: -1900, y: -1700 },
+    { id: 'up-j10', x: -300, y: -1700 },
+    { id: 'up-j11', x: 1300, y: -1700 },
+    { id: 'up-j12', x: 2900, y: -1700 },
+    { id: 'up-j13', x: -1900, y: -1500 },
+    { id: 'up-j14', x: -300, y: -1500 },
+    { id: 'up-j15', x: 1300, y: -1500 },
+    { id: 'dn-j1', x: -3400, y: 700 },
+    { id: 'dn-j2', x: -1800, y: 700 },
+    { id: 'dn-j3', x: -200, y: 700 },
+    { id: 'dn-j4', x: 1400, y: 700 },
+    { id: 'dn-j5', x: -3400, y: 1200 },
+    { id: 'dn-j6', x: -1800, y: 1200 },
+    { id: 'dn-j7', x: -200, y: 1200 },
+    { id: 'dn-j8', x: 1400, y: 1200 },
+    { id: 'dn-j9', x: -1900, y: 1200 },
+    { id: 'dn-j10', x: -300, y: 1200 },
+    { id: 'dn-j11', x: 1300, y: 1200 },
+    { id: 'dn-j12', x: 2900, y: 1200 },
+  ],
+  wireLabels: [],
+  annotations: [
+    { id: 'ac7-t1', x: -3800, y: -3000, text: 'آزمایش ۷ (بخش ۱): شمارنده آسنکرون ۴ بیتی بالاشمار (Q → ~CLK) با چهار فلیپ‌فلاپ 7476 (۰ تا ۱۵)', fontSize: 15, color: '#000080' },
+    { id: 'ac7-t2', x: -3800, y: -150, text: 'آزمایش ۷ (بخش ۲): شمارنده آسنکرون ۴ بیتی پایین‌شمار (~Q → ~CLK) با چهار فلیپ‌فلاپ 7476 (۱۵ تا ۰)', fontSize: 15, color: '#000080' },
+  ],
+};
+
+/**
+ * Lab Experiment 7 (Modulo-N Asynchronous Counters with 7476 + 7400 NAND Reset):
+ * Section A: Mod-10 (BCD) Ripple Counter (Q3 & Q1 -> 7400 -> ~CLR) + 7447 + 7SEG-COM-ANODE (0..9)
+ * Section B: Mod-6 Ripple Counter (Q2 & Q1 -> 7400 -> ~CLR) + 7SEG-BCD (0..5)
+ */
+export const ASYNC_COUNTER_MOD10_MOD6_7476_LAB7_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Exp 7: Mod-10 & Mod-6 Asynchronous Counters (7476 + 7400)',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    // Section A: Mod-10 BCD Ripple Counter (y = -1600)
+    { id: 'm10-u1', deviceType: '7476', reference: 'U1', value: '7476', x: -3600, y: -1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm10-u2', deviceType: '7476', reference: 'U2', value: '7476', x: -2000, y: -1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm10-u3', deviceType: '7476', reference: 'U3', value: '7476', x: -400, y: -1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm10-u4', deviceType: '7476', reference: 'U4', value: '7476', x: 1200, y: -1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm10-nand', deviceType: '7400', reference: 'U5', value: '7400', x: 1200, y: -300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm10-dec', deviceType: '7447', reference: 'U6', value: '7447', x: 2900, y: -1300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm10-seg', deviceType: '7SEG-COM-ANODE', reference: 'DS1', value: 'MOD-10 (0-9)', x: 4200, y: -1300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm10-clk', deviceType: 'CLOCK', reference: 'CLK1', value: '2Hz', x: -4700, y: -1600, rotation: 0, mirrorX: false, mirrorY: false, state: { frequencyHz: 2 } },
+    { id: 'm10-vcc', deviceType: 'POWER', reference: 'VCC1', value: '+5V', x: -4300, y: -2400, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm10-segvcc', deviceType: 'POWER', reference: 'VCC_CA', value: '+5V', x: 4200, y: -2300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm10-pq0', deviceType: 'LOGICPROBE', reference: 'Q0', value: 'Q0', x: -2900, y: -2600, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'm10-pq1', deviceType: 'LOGICPROBE', reference: 'Q1', value: 'Q1', x: -1300, y: -2600, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'm10-pq2', deviceType: 'LOGICPROBE', reference: 'Q2', value: 'Q2', x: 300, y: -2600, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'm10-pq3', deviceType: 'LOGICPROBE', reference: 'Q3', value: 'Q3', x: 1900, y: -2600, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+
+    // Section B: Mod-6 Ripple Counter (y = 1600)
+    { id: 'm6-u7', deviceType: '7476', reference: 'U7', value: '7476', x: -2400, y: 1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm6-u8', deviceType: '7476', reference: 'U8', value: '7476', x: -800, y: 1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm6-u9', deviceType: '7476', reference: 'U9', value: '7476', x: 800, y: 1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm6-nand', deviceType: '7400', reference: 'U10', value: '7400', x: -400, y: 2600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm6-seg', deviceType: '7SEG-BCD', reference: 'DS2', value: 'MOD-6 (0-5)', x: 2700, y: 1700, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm6-gnd', deviceType: 'GROUND', reference: 'GND1', value: 'GND', x: 2000, y: 2300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm6-clk', deviceType: 'CLOCK', reference: 'CLK2', value: '2Hz', x: -3500, y: 1600, rotation: 0, mirrorX: false, mirrorY: false, state: { frequencyHz: 2 } },
+    { id: 'm6-vcc', deviceType: 'POWER', reference: 'VCC2', value: '+5V', x: -3100, y: 800, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'm6-pq0', deviceType: 'LOGICPROBE', reference: 'MQ0', value: 'Q0', x: -1700, y: 550, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'm6-pq1', deviceType: 'LOGICPROBE', reference: 'MQ1', value: 'Q1', x: -100, y: 550, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'm6-pq2', deviceType: 'LOGICPROBE', reference: 'MQ2', value: 'Q2', x: 1500, y: 550, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+  ],
+  wires: [
+    // Section A: Clock & Ripple Chain (Q -> ~CLK)
+    { id: 'm10-w1', points: [{ x: -4400, y: -1600 }, { x: -4200, y: -1600 }] },
+    { id: 'm10-w2', points: [{ x: -3000, y: -1800 }, { x: -2900, y: -1800 }, { x: -2900, y: -1600 }, { x: -2600, y: -1600 }] },
+    { id: 'm10-w3', points: [{ x: -1400, y: -1800 }, { x: -1300, y: -1800 }, { x: -1300, y: -1600 }, { x: -1000, y: -1600 }] },
+    { id: 'm10-w4', points: [{ x: 200, y: -1800 }, { x: 300, y: -1800 }, { x: 300, y: -1600 }, { x: 600, y: -1600 }] },
+    // Section A: +5V rail at y=-2200 -> ~PRE, J, K
+    { id: 'm10-w5', points: [{ x: -4300, y: -2200 }, { x: 1200, y: -2200 }] },
+    { id: 'm10-w6', points: [{ x: -4300, y: -2200 }, { x: -4300, y: -1400 }, { x: -4200, y: -1400 }] },
+    { id: 'm10-w7', points: [{ x: -4300, y: -1800 }, { x: -4200, y: -1800 }] },
+    { id: 'm10-w8', points: [{ x: -2800, y: -2200 }, { x: -2800, y: -1400 }, { x: -2600, y: -1400 }] },
+    { id: 'm10-w9', points: [{ x: -2800, y: -1800 }, { x: -2600, y: -1800 }] },
+    { id: 'm10-w10', points: [{ x: -1200, y: -2200 }, { x: -1200, y: -1400 }, { x: -1000, y: -1400 }] },
+    { id: 'm10-w11', points: [{ x: -1200, y: -1800 }, { x: -1000, y: -1800 }] },
+    { id: 'm10-w12', points: [{ x: 400, y: -2200 }, { x: 400, y: -1400 }, { x: 600, y: -1400 }] },
+    { id: 'm10-w13', points: [{ x: 400, y: -1800 }, { x: 600, y: -1800 }] },
+    // Section A: ~CLR bus at y=-1000 & 7400 reset gate (Q3 & Q1 -> ~CLR)
+    { id: 'm10-w14', points: [{ x: -3600, y: -1000 }, { x: 1600, y: -1000 }, { x: 1600, y: -300 }] },
+    { id: 'm10-w15', points: [{ x: -1300, y: -700 }, { x: -1300, y: -400 }, { x: 800, y: -400 }] },
+    { id: 'm10-w16', points: [{ x: 1900, y: -1300 }, { x: 1900, y: 100 }, { x: 700, y: 100 }, { x: 700, y: -200 }, { x: 800, y: -200 }] },
+    // Section A: Probes & Q0..Q3 -> 7447 -> 7SEG-COM-ANODE
+    { id: 'm10-w17', points: [{ x: -2900, y: -2300 }, { x: -2900, y: -1800 }] },
+    { id: 'm10-w18', points: [{ x: -1300, y: -2300 }, { x: -1300, y: -1800 }] },
+    { id: 'm10-w19', points: [{ x: 300, y: -2300 }, { x: 300, y: -1800 }] },
+    { id: 'm10-w20', points: [{ x: 1900, y: -2300 }, { x: 1900, y: -1800 }] },
+    { id: 'm10-w21', points: [{ x: -2900, y: -1600 }, { x: -2900, y: -800 }, { x: 2200, y: -800 }, { x: 2200, y: -1900 }, { x: 2300, y: -1900 }] },
+    { id: 'm10-w22', points: [{ x: -1300, y: -1600 }, { x: -1300, y: -700 }, { x: 2100, y: -700 }, { x: 2100, y: -1700 }, { x: 2300, y: -1700 }] },
+    { id: 'm10-w23', points: [{ x: 300, y: -1600 }, { x: 300, y: -600 }, { x: 2000, y: -600 }, { x: 2000, y: -1500 }, { x: 2300, y: -1500 }] },
+    { id: 'm10-w24', points: [{ x: 1800, y: -1800 }, { x: 1900, y: -1800 }, { x: 1900, y: -1300 }, { x: 2300, y: -1300 }] },
+    { id: 'm10-w25', points: [{ x: 3500, y: -1900 }, { x: 3600, y: -1900 }] },
+    { id: 'm10-w26', points: [{ x: 3500, y: -1700 }, { x: 3600, y: -1700 }] },
+    { id: 'm10-w27', points: [{ x: 3500, y: -1500 }, { x: 3600, y: -1500 }] },
+    { id: 'm10-w28', points: [{ x: 3500, y: -1300 }, { x: 3600, y: -1300 }] },
+    { id: 'm10-w29', points: [{ x: 3500, y: -1100 }, { x: 3600, y: -1100 }] },
+    { id: 'm10-w30', points: [{ x: 3500, y: -900 }, { x: 3600, y: -900 }] },
+    { id: 'm10-w31', points: [{ x: 3500, y: -700 }, { x: 3600, y: -700 }] },
+
+    // Section B: Mod-6 Clock & Ripple Chain (Q -> ~CLK)
+    { id: 'm6-w1', points: [{ x: -3200, y: 1600 }, { x: -3000, y: 1600 }] },
+    { id: 'm6-w2', points: [{ x: -1800, y: 1400 }, { x: -1700, y: 1400 }, { x: -1700, y: 1600 }, { x: -1400, y: 1600 }] },
+    { id: 'm6-w3', points: [{ x: -200, y: 1400 }, { x: -100, y: 1400 }, { x: -100, y: 1600 }, { x: 200, y: 1600 }] },
+    // Section B: +5V rail at y=1000 -> ~PRE, J, K
+    { id: 'm6-w4', points: [{ x: -3100, y: 1000 }, { x: 800, y: 1000 }] },
+    { id: 'm6-w5', points: [{ x: -3100, y: 1000 }, { x: -3100, y: 1800 }, { x: -3000, y: 1800 }] },
+    { id: 'm6-w6', points: [{ x: -3100, y: 1400 }, { x: -3000, y: 1400 }] },
+    { id: 'm6-w7', points: [{ x: -1600, y: 1000 }, { x: -1600, y: 1800 }, { x: -1400, y: 1800 }] },
+    { id: 'm6-w8', points: [{ x: -1600, y: 1400 }, { x: -1400, y: 1400 }] },
+    { id: 'm6-w9', points: [{ x: 0, y: 1000 }, { x: 0, y: 1800 }, { x: 200, y: 1800 }] },
+    { id: 'm6-w10', points: [{ x: 0, y: 1400 }, { x: 200, y: 1400 }] },
+    // Section B: ~CLR bus at y=2200 & 7400 reset gate (Q2 & Q1 -> ~CLR)
+    { id: 'm6-w11', points: [{ x: -2400, y: 2200 }, { x: 800, y: 2200 }] },
+    { id: 'm6-w12', points: [{ x: 0, y: 2600 }, { x: 100, y: 2600 }, { x: 100, y: 2200 }] },
+    { id: 'm6-w13', points: [{ x: -100, y: 1900 }, { x: -100, y: 2300 }, { x: -900, y: 2300 }, { x: -900, y: 2500 }, { x: -800, y: 2500 }] },
+    { id: 'm6-w14', points: [{ x: 1500, y: 1800 }, { x: 1500, y: 2900 }, { x: -1000, y: 2900 }, { x: -1000, y: 2700 }, { x: -800, y: 2700 }] },
+    // Section B: Probes & Q0..Q2 -> 7SEG-BCD
+    { id: 'm6-w15', points: [{ x: -1700, y: 850 }, { x: -1700, y: 1400 }] },
+    { id: 'm6-w16', points: [{ x: -100, y: 850 }, { x: -100, y: 1400 }] },
+    { id: 'm6-w17', points: [{ x: 1500, y: 850 }, { x: 1500, y: 1400 }] },
+    { id: 'm6-w18', points: [{ x: -1700, y: 1600 }, { x: -1700, y: 2100 }, { x: 1900, y: 2100 }, { x: 1900, y: 1400 }, { x: 2200, y: 1400 }] },
+    { id: 'm6-w19', points: [{ x: -100, y: 1600 }, { x: -100, y: 2300 }, { x: 1800, y: 2300 }, { x: 1800, y: 1600 }, { x: 2200, y: 1600 }] },
+    { id: 'm6-w20', points: [{ x: 1400, y: 1400 }, { x: 1500, y: 1400 }, { x: 1500, y: 1800 }, { x: 2200, y: 1800 }] },
+    { id: 'm6-w21', points: [{ x: 2000, y: 2100 }, { x: 2000, y: 2000 }, { x: 2200, y: 2000 }] },
+  ],
+  junctions: [
+    { id: 'm10-j1', x: -4300, y: -2200 },
+    { id: 'm10-j2', x: -2800, y: -2200 },
+    { id: 'm10-j3', x: -1200, y: -2200 },
+    { id: 'm10-j4', x: 400, y: -2200 },
+    { id: 'm10-j5', x: -4300, y: -1800 },
+    { id: 'm10-j6', x: -2800, y: -1800 },
+    { id: 'm10-j7', x: -1200, y: -1800 },
+    { id: 'm10-j8', x: 400, y: -1800 },
+    { id: 'm10-j9', x: -2900, y: -1800 },
+    { id: 'm10-j10', x: -1300, y: -1800 },
+    { id: 'm10-j11', x: 300, y: -1800 },
+    { id: 'm10-j12', x: 1900, y: -1800 },
+    { id: 'm10-j13', x: -2900, y: -1600 },
+    { id: 'm10-j14', x: -1300, y: -1600 },
+    { id: 'm10-j15', x: 300, y: -1600 },
+    { id: 'm10-j16', x: -1300, y: -700 },
+    { id: 'm10-j17', x: 1900, y: -1300 },
+    { id: 'm10-j18', x: 1200, y: -1000 },
+    { id: 'm6-j1', x: -3100, y: 1000 },
+    { id: 'm6-j2', x: -1600, y: 1000 },
+    { id: 'm6-j3', x: 0, y: 1000 },
+    { id: 'm6-j4', x: -3100, y: 1400 },
+    { id: 'm6-j5', x: -1600, y: 1400 },
+    { id: 'm6-j6', x: 0, y: 1400 },
+    { id: 'm6-j7', x: -1700, y: 1400 },
+    { id: 'm6-j8', x: -100, y: 1400 },
+    { id: 'm6-j9', x: 1500, y: 1400 },
+    { id: 'm6-j10', x: -1700, y: 1600 },
+    { id: 'm6-j11', x: -100, y: 1600 },
+    { id: 'm6-j12', x: -100, y: 2300 },
+    { id: 'm6-j13', x: 1500, y: 1800 },
+    { id: 'm6-j14', x: 100, y: 2200 },
+  ],
+  wireLabels: [],
+  annotations: [
+    { id: 'mod-t1', x: -4600, y: -3000, text: 'آزمایش ۷ (شمارنده پیمانه ۱۰ / BCD): چهار فلیپ‌فلاپ 7476 + گیت 7400 (Q3 & Q1 → ~CLR) + درایور 7447 (۰ تا ۹)', fontSize: 15, color: '#000080' },
+    { id: 'mod-t2', x: -3500, y: 100, text: 'آزمایش ۷ (شمارنده پیمانه ۶): سه فلیپ‌فلاپ 7476 + گیت 7400 (Q2 & Q1 → ~CLR) (۰ تا ۵)', fontSize: 15, color: '#000080' },
+  ],
+};
+
+/**
+ * Lab Experiment 7 (MSI TTL Ripple Counters: 7493 & 7490):
+ * Section A: 7493 Mod-16 4-Bit Binary Counter (QA -> ~CKB, R0(1)/R0(2) Reset Switch)
+ * Section B: 00-59 Asynchronous Digital Clock Counter (7490 Units 0..9 -> 7493 Tens Mod-6 0..5 -> 2x 7447 -> 2x 7SEG)
+ */
+export const ASYNC_COUNTER_7493_7490_LAB7_SAMPLE: SchematicProject = {
+  version: '8.13',
+  title: 'Exp 7: 7493 Mod-16 & 00-59 Counter (7490 + 7493 + 7447)',
+  author: 'Digital Logic Lab',
+  revision: '1.0',
+  sheetSize: 'A4',
+  components: [
+    // Section A: 7493 Mod-16 Counter (y = -1600)
+    { id: 'c93-u1', deviceType: '7493', reference: 'U1', value: '7493', x: -800, y: -1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c93-clk', deviceType: 'CLOCK', reference: 'CLK1', value: '2Hz', x: -2400, y: -1900, rotation: 0, mirrorX: false, mirrorY: false, state: { frequencyHz: 2 } },
+    { id: 'c93-rst', deviceType: 'LOGICSTATE', reference: 'RST', value: 'R0', x: -2400, y: -1400, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'c93-seg', deviceType: '7SEG-BCD', reference: 'DS1', value: '7493 (0-F)', x: 1500, y: -1600, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c93-pqa', deviceType: 'LOGICPROBE', reference: 'QA', value: 'QA', x: 200, y: -2500, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'c93-pqb', deviceType: 'LOGICPROBE', reference: 'QB', value: 'QB', x: 400, y: -2500, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'c93-pqc', deviceType: 'LOGICPROBE', reference: 'QC', value: 'QC', x: 600, y: -2500, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+    { id: 'c93-pqd', deviceType: 'LOGICPROBE', reference: 'QD', value: 'QD', x: 800, y: -2500, rotation: 270, mirrorX: false, mirrorY: false, hideValue: true },
+
+    // Section B: 00-59 Clock Counter (7490 Units 0..9 + 7493 Tens Mod-6 0..5 -> 2x 7447 -> 2x 7SEG-COM-ANODE)
+    { id: 'c59-u2', deviceType: '7490', reference: 'U2', value: '7490 (UNITS)', x: -2600, y: 2000, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c59-u3', deviceType: '7493', reference: 'U3', value: '7493 (MOD-6)', x: -600, y: 500, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c59-dec-t', deviceType: '7447', reference: 'U4', value: '7447', x: 1000, y: 800, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c59-dec-u', deviceType: '7447', reference: 'U5', value: '7447', x: 1800, y: 2300, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c59-seg-t', deviceType: '7SEG-COM-ANODE', reference: 'DS_TENS', value: 'TENS (0-5)', x: 2400, y: 800, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c59-seg-u', deviceType: '7SEG-COM-ANODE', reference: 'DS_UNITS', value: 'UNITS (0-9)', x: 4200, y: 800, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c59-clk', deviceType: 'CLOCK', reference: 'CLK2', value: '5Hz', x: -4100, y: 1500, rotation: 0, mirrorX: false, mirrorY: false, state: { frequencyHz: 5 } },
+    { id: 'c59-gnd', deviceType: 'GROUND', reference: 'GND1', value: 'GND', x: -3600, y: 2800, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c59-vcc-t', deviceType: 'POWER', reference: 'VCC_T', value: '+5V', x: 2400, y: -200, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'c59-vcc-u', deviceType: 'POWER', reference: 'VCC_U', value: '+5V', x: 4200, y: -200, rotation: 0, mirrorX: false, mirrorY: false },
+  ],
+  wires: [
+    // Section A: 7493 Mod-16
+    { id: 'c93-w1', points: [{ x: -2100, y: -1900 }, { x: -1400, y: -1900 }] },
+    { id: 'c93-w2', points: [{ x: -200, y: -1900 }, { x: 1000, y: -1900 }] },
+    { id: 'c93-w3', points: [{ x: -200, y: -1700 }, { x: 1000, y: -1700 }] },
+    { id: 'c93-w4', points: [{ x: -200, y: -1500 }, { x: 1000, y: -1500 }] },
+    { id: 'c93-w5', points: [{ x: -200, y: -1300 }, { x: 1000, y: -1300 }] },
+    { id: 'c93-w6', points: [{ x: 0, y: -1900 }, { x: 0, y: -2300 }, { x: -1600, y: -2300 }, { x: -1600, y: -1700 }, { x: -1400, y: -1700 }] },
+    { id: 'c93-w7', points: [{ x: -2100, y: -1400 }, { x: -1700, y: -1400 }] },
+    { id: 'c93-w8', points: [{ x: -1400, y: -1500 }, { x: -1700, y: -1500 }, { x: -1700, y: -1300 }, { x: -1400, y: -1300 }] },
+    { id: 'c93-w9', points: [{ x: 200, y: -2200 }, { x: 200, y: -1900 }] },
+    { id: 'c93-w10', points: [{ x: 400, y: -2200 }, { x: 400, y: -1700 }] },
+    { id: 'c93-w11', points: [{ x: 600, y: -2200 }, { x: 600, y: -1500 }] },
+    { id: 'c93-w12', points: [{ x: 800, y: -2200 }, { x: 800, y: -1300 }] },
+
+    // Section B: 7490 Units (0..9)
+    { id: 'c59-w1', points: [{ x: -3800, y: 1500 }, { x: -3200, y: 1500 }] },
+    { id: 'c59-w2', points: [{ x: -2000, y: 1700 }, { x: 1200, y: 1700 }] },
+    { id: 'c59-w3', points: [{ x: -2000, y: 1900 }, { x: 1200, y: 1900 }] },
+    { id: 'c59-w4', points: [{ x: -2000, y: 2100 }, { x: 1200, y: 2100 }] },
+    { id: 'c59-w5', points: [{ x: -2000, y: 2300 }, { x: 1200, y: 2300 }] },
+    // 7490 QA -> ~CKB
+    { id: 'c59-w6', points: [{ x: -1800, y: 1700 }, { x: -1800, y: 1100 }, { x: -3400, y: 1100 }, { x: -3400, y: 1700 }, { x: -3200, y: 1700 }] },
+    // 7490 R0(1), R0(2), R9(1), R9(2) -> GND
+    { id: 'c59-w7', points: [{ x: -3600, y: 2600 }, { x: -3300, y: 2600 }, { x: -3300, y: 1900 }, { x: -3200, y: 1900 }] },
+    { id: 'c59-w8', points: [{ x: -3300, y: 2100 }, { x: -3200, y: 2100 }] },
+    { id: 'c59-w9', points: [{ x: -3300, y: 2300 }, { x: -3200, y: 2300 }] },
+    { id: 'c59-w10', points: [{ x: -3300, y: 2500 }, { x: -3200, y: 2500 }] },
+
+    // Section B: 7490 QD -> 7493 Tens (~CKA), plus 7493 QA -> ~CKB & Mod-6 (QB & QC -> R01/R02)
+    { id: 'c59-w11', points: [{ x: -1600, y: 2300 }, { x: -1600, y: 200 }, { x: -1200, y: 200 }] },
+    { id: 'c59-w12', points: [{ x: 0, y: 200 }, { x: 400, y: 200 }] },
+    { id: 'c59-w13', points: [{ x: 0, y: 400 }, { x: 400, y: 400 }] },
+    { id: 'c59-w14', points: [{ x: 0, y: 600 }, { x: 400, y: 600 }] },
+    { id: 'c59-w15', points: [{ x: 0, y: 800 }, { x: 400, y: 800 }] },
+    { id: 'c59-w16', points: [{ x: 200, y: 200 }, { x: 200, y: -200 }, { x: -1400, y: -200 }, { x: -1400, y: 400 }, { x: -1200, y: 400 }] },
+    { id: 'c59-w17', points: [{ x: 100, y: 400 }, { x: 100, y: 1200 }, { x: -1400, y: 1200 }, { x: -1400, y: 600 }, { x: -1200, y: 600 }] },
+    { id: 'c59-w18', points: [{ x: 200, y: 600 }, { x: 200, y: 1300 }, { x: -1500, y: 1300 }, { x: -1500, y: 800 }, { x: -1200, y: 800 }] },
+
+    // Section B: 7447 (Tens) -> DS_TENS
+    { id: 'c59-w19', points: [{ x: 1600, y: 200 }, { x: 1800, y: 200 }] },
+    { id: 'c59-w20', points: [{ x: 1600, y: 400 }, { x: 1800, y: 400 }] },
+    { id: 'c59-w21', points: [{ x: 1600, y: 600 }, { x: 1800, y: 600 }] },
+    { id: 'c59-w22', points: [{ x: 1600, y: 800 }, { x: 1800, y: 800 }] },
+    { id: 'c59-w23', points: [{ x: 1600, y: 1000 }, { x: 1800, y: 1000 }] },
+    { id: 'c59-w24', points: [{ x: 1600, y: 1200 }, { x: 1800, y: 1200 }] },
+    { id: 'c59-w25', points: [{ x: 1600, y: 1400 }, { x: 1800, y: 1400 }] },
+
+    // Section B: 7447 (Units) -> DS_UNITS
+    { id: 'c59-w26', points: [{ x: 2400, y: 1700 }, { x: 2900, y: 1700 }, { x: 2900, y: 200 }, { x: 3600, y: 200 }] },
+    { id: 'c59-w27', points: [{ x: 2400, y: 1900 }, { x: 3000, y: 1900 }, { x: 3000, y: 400 }, { x: 3600, y: 400 }] },
+    { id: 'c59-w28', points: [{ x: 2400, y: 2100 }, { x: 3100, y: 2100 }, { x: 3100, y: 600 }, { x: 3600, y: 600 }] },
+    { id: 'c59-w29', points: [{ x: 2400, y: 2300 }, { x: 3200, y: 2300 }, { x: 3200, y: 800 }, { x: 3600, y: 800 }] },
+    { id: 'c59-w30', points: [{ x: 2400, y: 2500 }, { x: 3300, y: 2500 }, { x: 3300, y: 1000 }, { x: 3600, y: 1000 }] },
+    { id: 'c59-w31', points: [{ x: 2400, y: 2700 }, { x: 3400, y: 2700 }, { x: 3400, y: 1200 }, { x: 3600, y: 1200 }] },
+    { id: 'c59-w32', points: [{ x: 2400, y: 2900 }, { x: 3500, y: 2900 }, { x: 3500, y: 1400 }, { x: 3600, y: 1400 }] },
+  ],
+  junctions: [
+    { id: 'c93-j1', x: 0, y: -1900 },
+    { id: 'c93-j2', x: 200, y: -1900 },
+    { id: 'c93-j3', x: 400, y: -1700 },
+    { id: 'c93-j4', x: 600, y: -1500 },
+    { id: 'c93-j5', x: 800, y: -1300 },
+    { id: 'c93-j6', x: -1700, y: -1400 },
+    { id: 'c59-j1', x: -1800, y: 1700 },
+    { id: 'c59-j2', x: -1600, y: 2300 },
+    { id: 'c59-j3', x: -3300, y: 2100 },
+    { id: 'c59-j4', x: -3300, y: 2300 },
+    { id: 'c59-j5', x: -3300, y: 2500 },
+    { id: 'c59-j6', x: 200, y: 200 },
+    { id: 'c59-j7', x: 100, y: 400 },
+    { id: 'c59-j8', x: 200, y: 600 },
+  ],
+  wireLabels: [],
+  annotations: [
+    { id: 'c7-t1', x: -2500, y: -2950, text: 'آزمایش ۷ (تراشه 7493): شمارنده باینری آسنکرون ۴ بیتی پیمانه ۱۶ (QA → ~CKB و ریست R0(1)/R0(2))', fontSize: 15, color: '#000080' },
+    { id: 'c7-t2', x: -4100, y: -400, text: 'آزمایش ۷ (ساعت دیجیتال 00 تا 59): یکان پیمانه ۱۰ با 7490 (0-9) + دهگان پیمانه ۶ با 7493 (QB & QC → R0)', fontSize: 15, color: '#000080' },
+  ],
+};
+
 export const BLANK_PROJECT: SchematicProject = {
   version: '8.13',
   title: 'New Schematic',
@@ -2998,6 +3388,24 @@ export const BLANK_PROJECT: SchematicProject = {
 };
 
 export const SAMPLE_CIRCUITS: SampleCircuitEntry[] = [
+  {
+    id: 'async-counter-up-down-7476-lab7',
+    name: 'آزمایش ۷ (بخش ۱): شمارنده آسنکرون بالاشمار و پایین‌شمار ۴ بیتی با 7476',
+    subtitle: '4-Bit Asynchronous Up Counter (Q → ~CLK, 0–15) & Down Counter (~Q → ~CLK, 15–0) using 7476 & 7SEG-BCD',
+    project: ASYNC_COUNTER_UP_DOWN_7476_LAB7_SAMPLE,
+  },
+  {
+    id: 'async-counter-mod10-mod6-7476-lab7',
+    name: 'آزمایش ۷ (بخش ۲): شمارنده پیمانه ۱۰ (BCD) و پیمانه ۶ با 7476 و 7400',
+    subtitle: 'Mod-10 Ripple Counter (4× 7476 + 7400 + 7447 → 0–9) & Mod-6 Counter (3× 7476 + 7400 → 0–5)',
+    project: ASYNC_COUNTER_MOD10_MOD6_7476_LAB7_SAMPLE,
+  },
+  {
+    id: 'async-counter-7493-7490-lab7',
+    name: 'آزمایش ۷ (تراشه‌های 7493 و 7490): شمارنده پیمانه ۱۶ و ساعت دیجیتال 00–59',
+    subtitle: '7493 Mod-16 Ripple Counter + 00–59 Digital Counter (7490 Units + 7493 Mod-6 Tens + 2× 7447 & 7SEG)',
+    project: ASYNC_COUNTER_7493_7490_LAB7_SAMPLE,
+  },
   {
     id: 'clocked-rs-proteus-demo',
     name: 'فلیپ‌فلاپ RS کلاک‌دار (مدار ویدیوی پروتئوس: U2:A/B 7400 + U1:A/B 7410 + CLOCK)',

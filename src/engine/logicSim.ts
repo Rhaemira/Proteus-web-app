@@ -462,10 +462,15 @@ export function stepSimulation(
       'JKFF',
       '74LS74',
       '74LS76',
+      '7476',
+      '7473',
       'D_FF',
       '74LS93',
       '74LS90',
       '74LS161',
+      '7493',
+      '7490',
+      '7492',
     ]);
     for (const comp of components) {
       if (NON_COMB_SEED.has(comp.deviceType)) continue;
@@ -701,8 +706,56 @@ export function stepSimulation(
             setOut(comp.id, 'QN', mem.qn === 1 ? 1 : 0);
             break;
           }
-          case '74LS74':
+          case '74LS74': {
+            const mem = componentMemory[comp.id];
+            if (mem.q === undefined) {
+              mem.q = 0;
+              mem.qn = 1;
+            }
+            if (allowAsyncFfClear) {
+              const pre = getIn('PRE');
+              const clr = getIn('CLR');
+              if (pre === 0 && clr === 0) {
+                mem.q = 1;
+                mem.qn = 1;
+              } else if (pre === 0) {
+                mem.q = 1;
+                mem.qn = 0;
+              } else if (clr === 0) {
+                mem.q = 0;
+                mem.qn = 1;
+              }
+            }
+            setOut(comp.id, 'Q', mem.q === 1 ? 1 : 0);
+            setOut(comp.id, 'QN', mem.qn === 1 ? 1 : 0);
+            break;
+          }
           case '74LS76':
+          case '7476':
+          case '7473': {
+            const mem = componentMemory[comp.id];
+            if (mem.q === undefined) {
+              mem.q = 0;
+              mem.qn = 1;
+            }
+            if (allowAsyncFfClear) {
+              const pre = comp.deviceType === '7473' ? 1 : getIn('PRE');
+              const clr = getIn('CLR');
+              if (pre === 0 && clr === 0) {
+                mem.q = 1;
+                mem.qn = 1;
+              } else if (pre === 0) {
+                mem.q = 1;
+                mem.qn = 0;
+              } else if (clr === 0) {
+                mem.q = 0;
+                mem.qn = 1;
+              }
+            }
+            setOut(comp.id, 'Q', mem.q === 1 ? 1 : 0);
+            setOut(comp.id, 'QN', mem.qn === 1 ? 1 : 0);
+            break;
+          }
           case 'D_FF':
           case 'RSFF_CLK': {
             const mem = componentMemory[comp.id];
@@ -710,21 +763,92 @@ export function stepSimulation(
               mem.q = 0;
               mem.qn = 1;
             }
+            if (allowAsyncFfClear && comp.deviceType === 'RSFF_CLK') {
+              const pre = getIn('PRE');
+              const clr = getIn('CLR');
+              if (pre === 0 && clr === 0) {
+                mem.q = 1;
+                mem.qn = 1;
+              } else if (pre === 0) {
+                mem.q = 1;
+                mem.qn = 0;
+              } else if (clr === 0) {
+                mem.q = 0;
+                mem.qn = 1;
+              }
+            }
             setOut(comp.id, 'Q', mem.q === 1 ? 1 : 0);
             setOut(comp.id, 'QN', mem.qn === 1 ? 1 : 0);
             break;
           }
           case '74LS93':
           case '74LS90': {
-            const count = componentMemory[comp.id].count ?? 0;
+            const mem = componentMemory[comp.id];
+            if (allowAsyncFfClear && getIn('MR1') === 1 && getIn('MR2') === 1) {
+              mem.count = 0;
+            }
+            const count = mem.count ?? 0;
             setOut(comp.id, 'Q0', count & 1 ? 1 : 0);
             setOut(comp.id, 'Q1', count & 2 ? 1 : 0);
             setOut(comp.id, 'Q2', count & 4 ? 1 : 0);
             setOut(comp.id, 'Q3', count & 8 ? 1 : 0);
             break;
           }
+          case '7493': {
+            const mem = componentMemory[comp.id];
+            if (allowAsyncFfClear && getIn('R01') === 1 && getIn('R02') === 1) {
+              mem.countA = 0;
+              mem.countB = 0;
+            }
+            const a = mem.countA ?? 0;
+            const b = mem.countB ?? 0;
+            setOut(comp.id, 'QA', a & 1 ? 1 : 0);
+            setOut(comp.id, 'QB', b & 1 ? 1 : 0);
+            setOut(comp.id, 'QC', b & 2 ? 1 : 0);
+            setOut(comp.id, 'QD', b & 4 ? 1 : 0);
+            break;
+          }
+          case '7490': {
+            const mem = componentMemory[comp.id];
+            if (allowAsyncFfClear) {
+              if (getIn('R91') === 1 && getIn('R92') === 1) {
+                mem.countA = 1;
+                mem.countB = 4; // QD=1, QC=0, QB=0, QA=1 -> 9
+              } else if (getIn('R01') === 1 && getIn('R02') === 1) {
+                mem.countA = 0;
+                mem.countB = 0;
+              }
+            }
+            const a = mem.countA ?? 0;
+            const b = mem.countB ?? 0;
+            setOut(comp.id, 'QA', a & 1 ? 1 : 0);
+            setOut(comp.id, 'QB', b & 1 ? 1 : 0);
+            setOut(comp.id, 'QC', b & 2 ? 1 : 0);
+            setOut(comp.id, 'QD', b & 4 ? 1 : 0);
+            break;
+          }
+          case '7492': {
+            const mem = componentMemory[comp.id];
+            if (allowAsyncFfClear && getIn('R01') === 1 && getIn('R02') === 1) {
+              mem.countA = 0;
+              mem.countB = 0;
+            }
+            const a = mem.countA ?? 0;
+            const b = mem.countB ?? 0; // 0..5 -> mod-3 (QB,QC) + mod-2 (QD)
+            const mod3 = b % 3;
+            const bitD = b >= 3 ? 1 : 0;
+            setOut(comp.id, 'QA', a & 1 ? 1 : 0);
+            setOut(comp.id, 'QB', mod3 & 1 ? 1 : 0);
+            setOut(comp.id, 'QC', mod3 & 2 ? 1 : 0);
+            setOut(comp.id, 'QD', bitD);
+            break;
+          }
           case '74LS161': {
-            const count = componentMemory[comp.id].count ?? 0;
+            const mem = componentMemory[comp.id];
+            if (allowAsyncFfClear && getIn('MR') === 0) {
+              mem.count = 0;
+            }
+            const count = mem.count ?? 0;
             const ent = getIn('ENT');
             setOut(comp.id, 'Q0', count & 1 ? 1 : 0);
             setOut(comp.id, 'Q1', count & 2 ? 1 : 0);
@@ -1067,168 +1191,218 @@ export function stepSimulation(
   // Phase 1: Settle combinational gates using current sequential states BEFORE edge detection
   runCombinationalSettle(false);
 
-  // Phase 2: Edge detection for sequential components
-  for (const comp of components) {
-    const mem = componentMemory[comp.id];
-    const readIn = (pid: string): LogicLevel => currentPinLevels[pinKey(comp.id, pid)] ?? 'Z';
-    const prevIn = (pid: string): LogicLevel => prevPinLevels[pinKey(comp.id, pid)] ?? 'Z';
+  // Phase 2: Edge detection & ripple-clock cascade propagation for sequential components
+  let edgeBaselineLevels: Record<string, LogicLevel> = { ...prevPinLevels };
+  for (let cascadePass = 0; cascadePass < 8; cascadePass++) {
+    let seqChanged = false;
+    for (const comp of components) {
+      const mem = componentMemory[comp.id];
+      const readIn = (pid: string): LogicLevel => currentPinLevels[pinKey(comp.id, pid)] ?? 'Z';
+      const prevIn = (pid: string): LogicLevel => edgeBaselineLevels[pinKey(comp.id, pid)] ?? 'Z';
 
-    if (comp.deviceType === 'JKFF') {
-      const setPin = readIn('SET') === 1;
-      const resetPin = readIn('RESET') === 1;
-      if (setPin && resetPin) {
-        mem.q = 1;
-        mem.qn = 1;
-      } else if (setPin) {
-        mem.q = 1;
-        mem.qn = 0;
-      } else if (resetPin) {
-        mem.q = 0;
-        mem.qn = 1;
-      } else {
-        const clkNow = readIn('CLK');
-        const clkBefore = prevIn('CLK');
-        const currentQ = mem.q ?? 0;
-        if (clkBefore === 0 && clkNow === 1) {
-          const j = readIn('J') === 1 ? 1 : 0;
-          const k = readIn('K') === 1 ? 1 : 0;
-          let nextQ = currentQ;
-          if (j === 1 && k === 0) nextQ = 1;
-          else if (j === 0 && k === 1) nextQ = 0;
-          else if (j === 1 && k === 1) nextQ = currentQ === 1 ? 0 : 1;
-          mem.q = nextQ;
-          mem.qn = nextQ === 1 ? 0 : 1;
+      if (comp.deviceType === 'JKFF') {
+        const setPin = readIn('SET') === 1;
+        const resetPin = readIn('RESET') === 1;
+        if (setPin && resetPin) {
+          mem.q = 1;
+          mem.qn = 1;
+        } else if (setPin) {
+          mem.q = 1;
+          mem.qn = 0;
+        } else if (resetPin) {
+          mem.q = 0;
+          mem.qn = 1;
+        } else {
+          const clkNow = readIn('CLK');
+          const clkBefore = prevIn('CLK');
+          const currentQ = mem.q ?? 0;
+          if (clkBefore === 0 && clkNow === 1) {
+            const j = readIn('J') === 1 ? 1 : 0;
+            const k = readIn('K') === 1 ? 1 : 0;
+            let nextQ = currentQ;
+            if (j === 1 && k === 0) nextQ = 1;
+            else if (j === 0 && k === 1) nextQ = 0;
+            else if (j === 1 && k === 1) nextQ = currentQ === 1 ? 0 : 1;
+            if (mem.q !== nextQ || mem.qn !== (nextQ === 1 ? 0 : 1)) seqChanged = true;
+            mem.q = nextQ;
+            mem.qn = nextQ === 1 ? 0 : 1;
+          } else if (mem.q === undefined) {
+            mem.q = 0;
+            mem.qn = 1;
+          }
+        }
+      } else if (comp.deviceType === '74LS74') {
+        const pre = readIn('PRE');
+        const clr = readIn('CLR');
+        if (pre === 0 && clr === 0) {
+          mem.q = 1;
+          mem.qn = 1;
+        } else if (pre === 0) {
+          mem.q = 1;
+          mem.qn = 0;
+        } else if (clr === 0) {
+          mem.q = 0;
+          mem.qn = 1;
+        } else {
+          const clkNow = readIn('CLK');
+          const clkBefore = prevIn('CLK');
+          if (clkBefore === 0 && clkNow === 1) {
+            const dVal = readIn('D') === 1 ? 1 : 0;
+            if (mem.q !== dVal || mem.qn !== (dVal === 1 ? 0 : 1)) seqChanged = true;
+            mem.q = dVal;
+            mem.qn = dVal === 1 ? 0 : 1;
+          } else if (mem.q === undefined) {
+            mem.q = 0;
+            mem.qn = 1;
+          }
+        }
+      } else if (comp.deviceType === 'RSFF_CLK') {
+        const pre = readIn('PRE');
+        const clr = readIn('CLR');
+        if (pre === 0 && clr === 0) {
+          mem.q = 1;
+          mem.qn = 1;
+        } else if (pre === 0) {
+          mem.q = 1;
+          mem.qn = 0;
+        } else if (clr === 0) {
+          mem.q = 0;
+          mem.qn = 1;
+        } else if (readIn('CLK') === 1) {
+          const s = readIn('S') === 1;
+          const r = readIn('R') === 1;
+          if (s && r) {
+            mem.q = 1;
+            mem.qn = 1;
+          } else if (s) {
+            mem.q = 1;
+            mem.qn = 0;
+          } else if (r) {
+            mem.q = 0;
+            mem.qn = 1;
+          } else if (mem.q === undefined) {
+            mem.q = 0;
+            mem.qn = 1;
+          }
         } else if (mem.q === undefined) {
           mem.q = 0;
           mem.qn = 1;
         }
-      }
-    } else if (comp.deviceType === '74LS74') {
-      const pre = readIn('PRE');
-      const clr = readIn('CLR');
-      if (pre === 0 && clr === 0) {
-        mem.q = 1;
-        mem.qn = 1;
-      } else if (pre === 0) {
-        mem.q = 1;
-        mem.qn = 0;
-      } else if (clr === 0) {
-        mem.q = 0;
-        mem.qn = 1;
-      } else {
+      } else if (comp.deviceType === 'D_FF') {
         const clkNow = readIn('CLK');
         const clkBefore = prevIn('CLK');
         if (clkBefore === 0 && clkNow === 1) {
           const dVal = readIn('D') === 1 ? 1 : 0;
+          if (mem.q !== dVal || mem.qn !== (dVal === 1 ? 0 : 1)) seqChanged = true;
           mem.q = dVal;
           mem.qn = dVal === 1 ? 0 : 1;
         } else if (mem.q === undefined) {
           mem.q = 0;
           mem.qn = 1;
         }
-      }
-    } else if (comp.deviceType === 'RSFF_CLK') {
-      const pre = readIn('PRE');
-      const clr = readIn('CLR');
-      if (pre === 0 && clr === 0) {
-        mem.q = 1;
-        mem.qn = 1;
-      } else if (pre === 0) {
-        mem.q = 1;
-        mem.qn = 0;
-      } else if (clr === 0) {
-        mem.q = 0;
-        mem.qn = 1;
-      } else if (readIn('CLK') === 1) {
-        const s = readIn('S') === 1;
-        const r = readIn('R') === 1;
-        if (s && r) {
+      } else if (
+        comp.deviceType === '74LS76' ||
+        comp.deviceType === '7476' ||
+        comp.deviceType === '7473'
+      ) {
+        const pre = comp.deviceType === '7473' ? 1 : readIn('PRE');
+        const clr = readIn('CLR');
+        if (pre === 0 && clr === 0) {
           mem.q = 1;
           mem.qn = 1;
-        } else if (s) {
+        } else if (pre === 0) {
           mem.q = 1;
           mem.qn = 0;
-        } else if (r) {
+        } else if (clr === 0) {
           mem.q = 0;
           mem.qn = 1;
-        } else if (mem.q === undefined) {
-          mem.q = 0;
-          mem.qn = 1;
+        } else {
+          const clkNow = readIn('CLK');
+          const clkBefore = prevIn('CLK');
+          const currentQ = mem.q ?? 0;
+          if (clkBefore === 1 && clkNow === 0) {
+            const jRaw = readIn('J');
+            const kRaw = readIn('K');
+            const j = jRaw === 1 || jRaw === 'Z' ? 1 : 0;
+            const k = kRaw === 1 || kRaw === 'Z' ? 1 : 0;
+            let nextQ = currentQ;
+            if (j === 1 && k === 0) nextQ = 1;
+            else if (j === 0 && k === 1) nextQ = 0;
+            else if (j === 1 && k === 1) nextQ = currentQ === 1 ? 0 : 1;
+            if (mem.q !== nextQ || mem.qn !== (nextQ === 1 ? 0 : 1)) seqChanged = true;
+            mem.q = nextQ;
+            mem.qn = nextQ === 1 ? 0 : 1;
+          } else if (mem.q === undefined) {
+            mem.q = 0;
+            mem.qn = 1;
+          }
         }
-      } else if (mem.q === undefined) {
-        mem.q = 0;
-        mem.qn = 1;
-      }
-    } else if (comp.deviceType === 'D_FF') {
-      const clkNow = readIn('CLK');
-      const clkBefore = prevIn('CLK');
-      if (clkBefore === 0 && clkNow === 1) {
-        const dVal = readIn('D') === 1 ? 1 : 0;
-        mem.q = dVal;
-        mem.qn = dVal === 1 ? 0 : 1;
-      } else if (mem.q === undefined) {
-        mem.q = 0;
-        mem.qn = 1;
-      }
-    } else if (comp.deviceType === '74LS76') {
-      const pre = readIn('PRE');
-      const clr = readIn('CLR');
-      if (pre === 0 && clr === 0) {
-        mem.q = 1;
-        mem.qn = 1;
-      } else if (pre === 0) {
-        mem.q = 1;
-        mem.qn = 0;
-      } else if (clr === 0) {
-        mem.q = 0;
-        mem.qn = 1;
-      } else {
-        const clkNow = readIn('CLK');
-        const clkBefore = prevIn('CLK');
-        const currentQ = mem.q ?? 0;
-        if (clkBefore === 1 && clkNow === 0) {
-          const j = readIn('J') === 1 ? 1 : 0;
-          const k = readIn('K') === 1 ? 1 : 0;
-          let nextQ = currentQ;
-          if (j === 1 && k === 0) nextQ = 1;
-          else if (j === 0 && k === 1) nextQ = 0;
-          else if (j === 1 && k === 1) nextQ = currentQ === 1 ? 0 : 1;
-          mem.q = nextQ;
-          mem.qn = nextQ === 1 ? 0 : 1;
-        } else if (mem.q === undefined) {
-          mem.q = 0;
-          mem.qn = 1;
+      } else if (comp.deviceType === '74LS93' || comp.deviceType === '74LS90') {
+        const mr1 = readIn('MR1') === 1;
+        const mr2 = readIn('MR2') === 1;
+        const mod = comp.deviceType === '74LS90' ? 10 : 16;
+        if (mr1 && mr2) {
+          mem.count = 0;
+        } else {
+          const clkNow = readIn('CLK');
+          const clkBefore = prevIn('CLK');
+          if (mem.count === undefined) mem.count = 0;
+          if (clkBefore === 1 && clkNow === 0) {
+            mem.count = (mem.count + 1) % mod;
+            seqChanged = true;
+          }
         }
-      }
-    } else if (comp.deviceType === '74LS93' || comp.deviceType === '74LS90') {
-      const mr1 = readIn('MR1') === 1;
-      const mr2 = readIn('MR2') === 1;
-      const mod = comp.deviceType === '74LS90' ? 10 : 16;
-      if (mr1 && mr2) {
-        mem.count = 0;
-      } else {
-        const clkNow = readIn('CLK');
-        const clkBefore = prevIn('CLK');
-        if (mem.count === undefined) mem.count = 0;
-        if (clkBefore === 1 && clkNow === 0) {
-          mem.count = (mem.count + 1) % mod;
+      } else if (
+        comp.deviceType === '7493' ||
+        comp.deviceType === '7490' ||
+        comp.deviceType === '7492'
+      ) {
+        const r0 = readIn('R01') === 1 && readIn('R02') === 1;
+        const r9 = comp.deviceType === '7490' && readIn('R91') === 1 && readIn('R92') === 1;
+        if (mem.countA === undefined) mem.countA = 0;
+        if (mem.countB === undefined) mem.countB = 0;
+        if (r9) {
+          mem.countA = 1;
+          mem.countB = 4;
+        } else if (r0) {
+          mem.countA = 0;
+          mem.countB = 0;
+        } else {
+          const ckaNow = readIn('CKA');
+          const ckaBefore = prevIn('CKA');
+          if (ckaBefore === 1 && ckaNow === 0) {
+            mem.countA = mem.countA ? 0 : 1;
+            seqChanged = true;
+          }
+          const ckbNow = readIn('CKB');
+          const ckbBefore = prevIn('CKB');
+          const modB = comp.deviceType === '7490' ? 5 : comp.deviceType === '7492' ? 6 : 8;
+          if (ckbBefore === 1 && ckbNow === 0) {
+            mem.countB = (mem.countB + 1) % modB;
+            seqChanged = true;
+          }
         }
-      }
-    } else if (comp.deviceType === '74LS161') {
-      const mr = readIn('MR');
-      if (mr === 0) {
-        mem.count = 0;
-      } else {
-        const clkNow = readIn('CLK');
-        const clkBefore = prevIn('CLK');
-        const enp = readIn('ENP');
-        const ent = readIn('ENT');
-        if (mem.count === undefined) mem.count = 0;
-        if (clkBefore === 0 && clkNow === 1 && enp !== 0 && ent !== 0) {
-          mem.count = (mem.count + 1) & 0x0f;
+      } else if (comp.deviceType === '74LS161') {
+        const mr = readIn('MR');
+        if (mr === 0) {
+          mem.count = 0;
+        } else {
+          const clkNow = readIn('CLK');
+          const clkBefore = prevIn('CLK');
+          const enp = readIn('ENP');
+          const ent = readIn('ENT');
+          if (mem.count === undefined) mem.count = 0;
+          if (clkBefore === 0 && clkNow === 1 && enp !== 0 && ent !== 0) {
+            mem.count = (mem.count + 1) & 0x0f;
+            seqChanged = true;
+          }
         }
       }
     }
+
+    edgeBaselineLevels = { ...currentPinLevels };
+    if (!seqChanged) break;
+    runCombinationalSettle(true);
   }
 
   // Phase 3: Iterative combinational convergence post-edge (including async feedback reset)

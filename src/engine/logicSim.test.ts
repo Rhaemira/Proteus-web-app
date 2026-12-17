@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pinKey, stepSimulation } from './logicSim';
 import {
+  ASYNC_COUNTER_7493_7490_LAB7_SAMPLE,
+  ASYNC_COUNTER_MOD10_MOD6_7476_LAB7_SAMPLE,
+  ASYNC_COUNTER_UP_DOWN_7476_LAB7_SAMPLE,
   BCD_7SEG_ANODE_RED_SAMPLE,
   BCD_7SEG_CATHODE_BLUE_SAMPLE,
   BCD_ADDER_LAB5_SAMPLE,
@@ -933,3 +936,141 @@ test('Proteus Video Demo: Clocked RS Flip-Flop (U2:A/B 7400 + U1:A/B 7410 + CLOC
   assert.equal(snap.pinLevels[pinKey('vrs-pq', 'IN')], 1);
   assert.equal(snap.pinLevels[pinKey('vrs-pqn', 'IN')], 1);
 });
+
+const readBcdSeg = (s: ReturnType<typeof stepSimulation>, id: string): number =>
+  (s.pinLevels[pinKey(id, 'D0')] === 1 ? 1 : 0) |
+  (s.pinLevels[pinKey(id, 'D1')] === 1 ? 2 : 0) |
+  (s.pinLevels[pinKey(id, 'D2')] === 1 ? 4 : 0) |
+  (s.pinLevels[pinKey(id, 'D3')] === 1 ? 8 : 0);
+
+const decode7447Digit = (s: ReturnType<typeof stepSimulation>, dsId: string): number => {
+  const segs = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((seg) => s.pinLevels[pinKey(dsId, seg)]);
+  for (let d = 0; d <= 9; d++) {
+    if (EXPECTED_7447_ACTIVE_LOW[d].every((v, i) => segs[i] === v)) return d;
+  }
+  return -1;
+};
+
+test('Exp 7 (Part 1): 4-Bit Asynchronous Up (0..15) & Down (15..0) Counters with 7476 ripple cleanly', () => {
+  const proj = cloneProject(ASYNC_COUNTER_UP_DOWN_7476_LAB7_SAMPLE);
+  // 2Hz CLOCK -> period 500ms: HIGH for [0, 250ms), LOW for [250, 500ms) -> 250ms steps hit HIGH, falling edge, HIGH, ...
+  let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 50); // t=50 (HIGH)
+  assert.equal(readBcdSeg(snap, 'up-seg'), 0);
+  assert.equal(readBcdSeg(snap, 'dn-seg'), 0);
+
+  for (let step = 1; step <= 16; step++) {
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 250); // falling edge
+    assert.equal(readBcdSeg(snap, 'up-seg'), step % 16, `Up counter step ${step}`);
+    assert.equal(readBcdSeg(snap, 'dn-seg'), (16 - (step % 16)) % 16, `Down counter step ${step}`);
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 250); // rising edge
+  }
+
+  // Advance 5 falling edges so both are nonzero, then assert ~CLR=0 resets both immediately
+  for (let i = 0; i < 5; i++) {
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 250);
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 250);
+  }
+  assert.equal(readBcdSeg(snap, 'up-seg'), 5);
+  assert.equal(readBcdSeg(snap, 'dn-seg'), 11);
+
+  proj.components.find((c) => c.id === 'up-clr')!.state = { logicValue: 0 };
+  proj.components.find((c) => c.id === 'dn-clr')!.state = { logicValue: 0 };
+  snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 50);
+  assert.equal(readBcdSeg(snap, 'up-seg'), 0, '~CLR=0 must reset Up counter to 0');
+  assert.equal(readBcdSeg(snap, 'dn-seg'), 0, '~CLR=0 must reset Down counter to 0');
+});
+
+test('Exp 7 (Part 2): Mod-10 (0..9) & Mod-6 (0..5) Asynchronous Counters reset via 7400 NAND -> ~CLR', () => {
+  const proj = cloneProject(ASYNC_COUNTER_MOD10_MOD6_7476_LAB7_SAMPLE);
+  let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 50); // t=50 (HIGH)
+  assert.equal(decode7447Digit(snap, 'm10-seg'), 0);
+  assert.equal(readBcdSeg(snap, 'm6-seg'), 0);
+
+  for (let step = 1; step <= 22; step++) {
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 250); // falling edge
+    assert.equal(decode7447Digit(snap, 'm10-seg'), step % 10, `Mod-10 display at tick ${step}`);
+    assert.equal(readBcdSeg(snap, 'm6-seg'), step % 6, `Mod-6 display at tick ${step}`);
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 250); // rising edge
+  }
+});
+
+test('Exp 7 (Part 3): 7493 Mod-16 & 00-59 Asynchronous Counter (7490 Units + 7493 Mod-6 Tens + 2x 7447)', () => {
+  const proj = cloneProject(ASYNC_COUNTER_7493_7490_LAB7_SAMPLE);
+  // Start at t=10ms (both 2Hz and 5Hz clocks are HIGH)
+  // 2Hz: HIGH [0,250), LOW [250,500) -> toggles every 250ms
+  // 5Hz: HIGH [0,100), LOW [100,200) -> toggles every 100ms
+  let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 10);
+  assert.equal(readBcdSeg(snap, 'c93-seg'), 0);
+  assert.equal(decode7447Digit(snap, 'c59-seg-t'), 0);
+  assert.equal(decode7447Digit(snap, 'c59-seg-u'), 0);
+
+  // Verify full 00..59..00 sequence on 5Hz clock (100ms half-period steps)
+  for (let tick = 1; tick <= 62; tick++) {
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 100); // falling edge of 5Hz
+    const expected = tick % 60;
+    const tens = decode7447Digit(snap, 'c59-seg-t');
+    const units = decode7447Digit(snap, 'c59-seg-u');
+    assert.equal(tens * 10 + units, expected, `00-59 counter at tick ${tick}`);
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 100); // rising edge of 5Hz
+  }
+
+  // Verify 7493 Mod-16 section counts 0..15->0 cleanly with 2Hz steps and resets with R0=1
+  const proj93 = cloneProject(ASYNC_COUNTER_7493_7490_LAB7_SAMPLE);
+  let snap93 = stepSimulation(proj93.components, proj93.wires, proj93.junctions, proj93.wireLabels, null, 50);
+  for (let step = 1; step <= 17; step++) {
+    snap93 = stepSimulation(proj93.components, proj93.wires, proj93.junctions, proj93.wireLabels, snap93, 250);
+    assert.equal(readBcdSeg(snap93, 'c93-seg'), step % 16, `7493 Mod-16 step ${step}`);
+    snap93 = stepSimulation(proj93.components, proj93.wires, proj93.junctions, proj93.wireLabels, snap93, 250);
+  }
+  proj93.components.find((c) => c.id === 'c93-rst')!.state = { logicValue: 1 };
+  snap93 = stepSimulation(proj93.components, proj93.wires, proj93.junctions, proj93.wireLabels, snap93, 50);
+  assert.equal(readBcdSeg(snap93, 'c93-seg'), 0, '7493 R0=1 must clear count to 0');
+});
+
+test('7473 Dual JKFF (~CLR) and 7492 Divide-by-12 Counter operate accurately', () => {
+  const comps: PlacedComponent[] = [
+    { id: 'clk', deviceType: 'LOGICSTATE', reference: 'CLK', value: 'CLK', x: -1200, y: 0, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'clr', deviceType: 'LOGICSTATE', reference: 'CLR', value: '~CLR', x: 0, y: 1000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'u73', deviceType: '7473', reference: 'U1', value: '7473', x: 0, y: 0, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'u92', deviceType: '7492', reference: 'U2', value: '7492', x: 0, y: 2000, rotation: 0, mirrorX: false, mirrorY: false },
+    { id: 'gnd', deviceType: 'GROUND', reference: 'GND', value: 'GND', x: -1200, y: 2500, rotation: 0, mirrorX: false, mirrorY: false },
+  ];
+  const wires = [
+    // 7473 CLK & ~CLR (J, K open -> TTL float HIGH)
+    { id: 'w1', points: [{ x: -900, y: 0 }, { x: -600, y: 0 }] },
+    { id: 'w2', points: [{ x: 300, y: 1000 }, { x: 0, y: 1000 }, { x: 0, y: 600 }] },
+    // 7492 CKA = CLK, QA -> CKB, R01/R02 -> GND
+    { id: 'w3', points: [{ x: -900, y: 0 }, { x: -900, y: 1700 }, { x: -600, y: 1700 }] },
+    { id: 'w4', points: [{ x: 600, y: 1700 }, { x: 700, y: 1700 }, { x: 700, y: 1300 }, { x: -800, y: 1300 }, { x: -800, y: 1900 }, { x: -600, y: 1900 }] },
+    { id: 'w5', points: [{ x: -1200, y: 2300 }, { x: -700, y: 2300 }, { x: -700, y: 2100 }, { x: -600, y: 2100 }] },
+    { id: 'w6', points: [{ x: -600, y: 2300 }, { x: -700, y: 2300 }] },
+  ];
+
+  const clkComp = comps.find((c) => c.id === 'clk')!;
+  const clrComp = comps.find((c) => c.id === 'clr')!;
+
+  let snap = stepSimulation(comps, wires, [], [], null, 50);
+  const seq92: string[] = [`${snap.pinLevels[pinKey('u92', 'QD')]}${snap.pinLevels[pinKey('u92', 'QC')]}${snap.pinLevels[pinKey('u92', 'QB')]}${snap.pinLevels[pinKey('u92', 'QA')]}`];
+  assert.equal(snap.pinLevels[pinKey('u73', 'Q')], 0);
+
+  for (let i = 1; i <= 12; i++) {
+    clkComp.state = { logicValue: 0 };
+    snap = stepSimulation(comps, wires, [], [], snap, 50);
+    assert.equal(snap.pinLevels[pinKey('u73', 'Q')], i % 2, `7473 Q toggles on falling edge ${i}`);
+    seq92.push(`${snap.pinLevels[pinKey('u92', 'QD')]}${snap.pinLevels[pinKey('u92', 'QC')]}${snap.pinLevels[pinKey('u92', 'QB')]}${snap.pinLevels[pinKey('u92', 'QA')]}`);
+    clkComp.state = { logicValue: 1 };
+    snap = stepSimulation(comps, wires, [], [], snap, 50);
+  }
+  // 7492 divides by 12: state 12 wraps back to 0000
+  assert.equal(seq92[12], '0000', '7492 must wrap after 12 clocks');
+  assert.equal(new Set(seq92.slice(0, 12)).size, 12, '7492 must step through 12 distinct states');
+
+  // 7473 ~CLR=0 resets Q=0
+  clkComp.state = { logicValue: 0 };
+  snap = stepSimulation(comps, wires, [], [], snap, 50); // toggles Q -> 1
+  assert.equal(snap.pinLevels[pinKey('u73', 'Q')], 1);
+  clrComp.state = { logicValue: 0 };
+  snap = stepSimulation(comps, wires, [], [], snap, 50);
+  assert.equal(snap.pinLevels[pinKey('u73', 'Q')], 0, '7473 ~CLR=0 must asynchronously clear Q');
+});
+
