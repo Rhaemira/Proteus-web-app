@@ -67,9 +67,9 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   }, [zoomMenuOpen]);
 
   return (
-    <footer className="h-8 shrink-0 bg-[var(--p-chrome)] border-t border-[var(--p-border)] flex items-center justify-between px-1.5 text-[11px] select-none z-20">
+    <footer className="h-10 md:h-8 shrink-0 bg-[var(--p-chrome)] border-t border-[var(--p-border)] flex items-center justify-between gap-1.5 px-1.5 text-[11px] select-none z-20 overflow-hidden">
       {/* Iconic Proteus Bottom-Left VCR Simulation Controls */}
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-1.5 md:gap-2 min-w-0 flex-1">
         <div
           className="flex items-center bg-[var(--p-chrome-alt)] border border-[var(--p-border)] p-0.5 gap-0.5 rounded-xs shrink-0"
           role="group"
@@ -81,7 +81,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             disabled={simStatus === 'running'}
             title="Run Simulation (F12)"
             aria-label="Play Simulation"
-            className={`w-6 h-5 flex items-center justify-center border rounded-xs transition-colors ${
+            className={`w-7 h-7 md:w-6 md:h-5 flex items-center justify-center border rounded-xs transition-colors ${
               simStatus === 'running'
                 ? 'bg-emerald-500/25 border-emerald-500'
                 : 'bg-[var(--p-panel)] border-[var(--p-border-soft)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)]'
@@ -94,7 +94,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             onClick={onStep}
             title="Step Simulation Frame"
             aria-label="Step Simulation"
-            className="w-6 h-5 flex items-center justify-center bg-[var(--p-panel)] border border-[var(--p-border-soft)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] rounded-xs"
+            className="w-7 h-7 md:w-6 md:h-5 flex items-center justify-center bg-[var(--p-panel)] border border-[var(--p-border-soft)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] rounded-xs"
           >
             <SkipForward className={`w-3.5 h-3.5 ${isDark ? 'text-sky-400' : 'text-[#1d4ed8]'}`} />
           </button>
@@ -104,7 +104,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             disabled={simStatus !== 'running'}
             title="Pause Simulation"
             aria-label="Pause Simulation"
-            className={`w-6 h-5 flex items-center justify-center border rounded-xs disabled:opacity-40 ${
+            className={`w-7 h-7 md:w-6 md:h-5 flex items-center justify-center border rounded-xs disabled:opacity-40 ${
               simStatus === 'paused'
                 ? 'bg-amber-400/25 border-amber-500'
                 : 'bg-[var(--p-panel)] border-[var(--p-border-soft)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)]'
@@ -118,7 +118,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             disabled={simStatus === 'stopped'}
             title="Stop Simulation"
             aria-label="Stop Simulation"
-            className="w-6 h-5 flex items-center justify-center bg-[var(--p-panel)] border border-[var(--p-border-soft)] hover:bg-rose-500/20 hover:border-rose-500 rounded-xs disabled:opacity-40"
+            className="w-7 h-7 md:w-6 md:h-5 flex items-center justify-center bg-[var(--p-panel)] border border-[var(--p-border-soft)] hover:bg-rose-500/20 hover:border-rose-500 rounded-xs disabled:opacity-40"
           >
             <Square className={`w-3 h-3 ${isDark ? 'text-rose-400 fill-rose-400' : 'text-[#b91c1c] fill-[#b91c1c]'}`} />
           </button>
@@ -127,10 +127,10 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         {/* Simulation Clock Readout */}
         <div
           data-testid="sim-status-readout"
-          className="px-2 py-0.5 bg-[var(--p-panel-subtle)] border border-[var(--p-border-soft)] font-mono-tabular text-[11px] flex items-center gap-1.5 min-w-[195px] shrink-0"
+          className="px-1.5 md:px-2 py-0.5 bg-[var(--p-panel-subtle)] border border-[var(--p-border-soft)] font-mono-tabular text-[10px] md:text-[11px] flex items-center gap-1 md:gap-1.5 min-w-0 md:min-w-[195px] md:shrink-0 truncate"
         >
           <span
-            className={`font-semibold ${
+            className={`font-semibold shrink-0 ${
               simStatus === 'running'
                 ? isDark ? 'text-emerald-400' : 'text-[#15803d]'
                 : simStatus === 'paused'
@@ -140,14 +140,14 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           >
             {simStatus === 'running' ? 'ANIMATING:' : simStatus === 'paused' ? 'PAUSED:' : 'STOPPED:'}
           </span>
-          <span className="text-[var(--p-text)]">
+          <span className="text-[var(--p-text)] truncate">
             {formatSimTime(simTimeMs)}
-            {simStatus === 'running' ? ' (CPU load 1%)' : ''}
+            {simStatus === 'running' ? <span className="hidden md:inline"> (CPU load 1%)</span> : ''}
           </span>
         </div>
 
         {/* Contextual Hint */}
-        <span className="text-[var(--p-text-muted)] truncate max-w-[440px] hidden md:inline">
+        <span className="text-[var(--p-text-muted)] truncate max-w-[440px] hidden lg:inline">
           {statusMessage}
         </span>
       </div>
@@ -159,7 +159,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             Parts: {partCount} | Wires: {wireCount}
           </span>
         )}
-        <span className="px-2 py-0.5 bg-[var(--p-panel-subtle)] border border-[var(--p-border-soft)] text-[var(--p-text-muted)] uppercase text-[10px]">
+        <span className="hidden sm:inline px-2 py-0.5 bg-[var(--p-panel-subtle)] border border-[var(--p-border-soft)] text-[var(--p-text-muted)] uppercase text-[10px]">
           {activeMode.replace('_', ' ')}
         </span>
 
@@ -171,7 +171,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             title="Click to choose zoom level or Fit Sheet"
             aria-label={`Zoom ${Math.round(zoom * 100)}%`}
             aria-expanded={zoomMenuOpen}
-            className="px-2 py-0.5 bg-[var(--p-panel-subtle)] border border-[var(--p-border-soft)] hover:border-[var(--p-accent-border)] text-[var(--p-text)] min-w-[62px] flex items-center justify-center gap-0.5"
+            className="px-1.5 md:px-2 py-1 md:py-0.5 bg-[var(--p-panel-subtle)] border border-[var(--p-border-soft)] hover:border-[var(--p-accent-border)] text-[var(--p-text)] min-w-[54px] md:min-w-[62px] flex items-center justify-center gap-0.5"
           >
             <span>{Math.round(zoom * 100)}%</span>
             <ChevronUp className="w-3 h-3 opacity-60" />
@@ -191,7 +191,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
                       onZoomFit();
                       setZoomMenuOpen(false);
                     }}
-                    className="w-full px-2.5 py-1 text-left text-[11px] text-[var(--p-text)] hover:bg-[var(--p-accent)] hover:text-white flex items-center justify-between"
+                    className="w-full px-2.5 py-1.5 md:py-1 text-left text-[11px] text-[var(--p-text)] hover:bg-[var(--p-accent)] hover:text-white flex items-center justify-between"
                   >
                     <span>Fit Sheet</span>
                     <span className="text-[10px] opacity-75">F8</span>
@@ -208,7 +208,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
                     onSetZoom?.(z);
                     setZoomMenuOpen(false);
                   }}
-                  className={`w-full px-2.5 py-1 text-left text-[11px] hover:bg-[var(--p-accent)] hover:text-white ${
+                  className={`w-full px-2.5 py-1.5 md:py-1 text-left text-[11px] hover:bg-[var(--p-accent)] hover:text-white ${
                     Math.abs(zoom - z) < 0.04 ? 'font-bold text-[var(--p-accent)]' : 'text-[var(--p-text)]'
                   }`}
                 >
@@ -221,7 +221,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
 
         <span
           data-testid="coord-readout"
-          className="px-2 py-0.5 bg-[var(--p-panel-subtle)] border border-[var(--p-border-soft)] text-[var(--p-text)] min-w-[148px] text-right"
+          className="hidden md:inline-block px-2 py-0.5 bg-[var(--p-panel-subtle)] border border-[var(--p-border-soft)] text-[var(--p-text)] min-w-[148px] text-right"
         >
           {formatProteusCoord(cursorCoord.x)}, {formatProteusCoord(cursorCoord.y)}
         </span>

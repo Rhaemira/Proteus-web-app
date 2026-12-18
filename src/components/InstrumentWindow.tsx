@@ -27,10 +27,16 @@ export const InstrumentWindow: React.FC<InstrumentWindowProps> = ({
   const def = getDeviceDef(instrument.deviceType);
   const pins = def?.pins ?? [];
 
-  const [pos, setPos] = useState(() => ({
-    x: 280 + Math.floor(Math.random() * 60),
-    y: 120 + Math.floor(Math.random() * 40),
-  }));
+  const [pos, setPos] = useState(() => {
+    const isSmall = typeof window !== 'undefined' && window.innerWidth < 768;
+    if (isSmall) {
+      return { x: 8, y: 96 };
+    }
+    return {
+      x: 280 + Math.floor(Math.random() * 60),
+      y: 120 + Math.floor(Math.random() * 40),
+    };
+  });
   const [enabledChannels, setEnabledChannels] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(pins.map((p) => [p.id, true]))
   );
@@ -148,7 +154,7 @@ export const InstrumentWindow: React.FC<InstrumentWindowProps> = ({
       style={{ left: pos.x, top: pos.y }}
       className={`fixed ${
         isWaveform ? 'w-[540px]' : 'w-[360px]'
-      } bg-[#2a2f3a] border border-[#64748b] proteus-dialog-shadow text-white z-40 select-none`}
+      } max-w-[calc(100vw-16px)] bg-[#2a2f3a] border border-[#64748b] proteus-dialog-shadow text-white z-40 select-none`}
       role="dialog"
       aria-label={`${instrument.reference} ${titleLabel}`}
     >
@@ -161,15 +167,15 @@ export const InstrumentWindow: React.FC<InstrumentWindowProps> = ({
         onPointerMove={(e) => {
           if (dragRef.current) {
             setPos({
-              x: Math.max(10, e.clientX - dragRef.current.dx),
-              y: Math.max(40, e.clientY - dragRef.current.dy),
+              x: Math.max(8, Math.min((window.innerWidth || 1000) - 80, e.clientX - dragRef.current.dx)),
+              y: Math.max(40, Math.min((window.innerHeight || 800) - 60, e.clientY - dragRef.current.dy)),
             });
           }
         }}
         onPointerUp={() => {
           dragRef.current = null;
         }}
-        className="px-3 py-1.5 bg-[#1e2430] border-b border-[#475569] flex items-center justify-between cursor-move text-[11px]"
+        className="px-3 py-1.5 bg-[#1e2430] border-b border-[#475569] flex items-center justify-between cursor-move text-[11px] touch-none"
       >
         <span className="font-semibold tracking-wide">
           {titleLabel} — {instrument.reference}

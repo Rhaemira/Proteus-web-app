@@ -43,9 +43,18 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
+    overscroll-behavior: none;
     color: var(--p-text);
     background-color: var(--p-workspace);
   }
+}
+
+.proteus-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.proteus-no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .font-mono-tabular {

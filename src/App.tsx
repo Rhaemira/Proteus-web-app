@@ -16,7 +16,7 @@ import {
   SimulationStatus,
   ToolMode,
 } from './types/proteus';
-import { buildOrthogonalPath, hitTestWire, snapPoint } from './utils/geometry';
+import { buildOrthogonalPath, getComponentBounds, hitTestWire, snapPoint } from './utils/geometry';
 import { MenuBar } from './components/MenuBar';
 import { ModeToolbar } from './components/ModeToolbar';
 import { LeftSidebar } from './components/LeftSidebar';
@@ -164,6 +164,7 @@ export default function App() {
   const [isSamplesOpen, setIsSamplesOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [openInstrumentIds, setOpenInstrumentIds] = useState<string[]>([]);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pointerCanvasPosRef = useRef<Point | null>(null);
@@ -588,6 +589,40 @@ export default function App() {
     setProject(cloneProject(sample.project));
     setActiveTab('schematic');
     setViewport((v) => {
+      if (window.innerWidth < 768 && sample.project.components.length > 0) {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const comp of sample.project.components) {
+          const b = getComponentBounds(comp);
+          minX = Math.min(minX, b.minX);
+          minY = Math.min(minY, b.minY);
+          maxX = Math.max(maxX, b.maxX);
+          maxY = Math.max(maxY, b.maxY);
+        }
+        for (const wire of sample.project.wires) {
+          for (const pt of wire.points) {
+            minX = Math.min(minX, pt.x);
+            minY = Math.min(minY, pt.y);
+            maxX = Math.max(maxX, pt.x);
+            maxY = Math.max(maxY, pt.y);
+          }
+        }
+        const spanW = Math.max(1200, maxX - minX + 600);
+        const spanH = Math.max(900, maxY - minY + 600);
+        const fitZoom = Math.min(
+          (v.width - 20) / (spanW * 0.2),
+          (v.height - 20) / (spanH * 0.2),
+          0.78
+        );
+        return {
+          ...v,
+          panX: (minX + maxX) / 2,
+          panY: (minY + maxY) / 2,
+          zoom: Math.max(MIN_ZOOM, fitZoom),
+        };
+      }
       const fitZoom = Math.min(
         (v.width - 40) / (10400 * 0.2),
         (v.height - 40) / (7200 * 0.2),
@@ -715,13 +750,20 @@ export default function App() {
     else if (mode === 'component' && (!activeDeviceType || DEVICE_MAP[activeDeviceType]?.placementMode)) {
       setActiveDeviceType(pickedDevices[0] ?? 'AND');
     }
+    if (window.innerWidth < 768) {
+      if (mode === 'component' || mode === 'terminal' || mode === 'generator' || mode === 'probe' || mode === 'instrument') {
+        setIsMobileDrawerOpen(true);
+      } else {
+        setIsMobileDrawerOpen(false);
+      }
+    }
   };
 
   // Used to suppress unused buildOrthogonalPath lint if needed, or we use it in quick-wire helpers
   void buildOrthogonalPath;
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[var(--p-workspace)] text-[var(--p-text)] overflow-hidden">
+    <div className="h-dvh w-screen flex flex-col bg-[var(--p-workspace)] text-[var(--p-text)] overflow-hidden">
       <input
         ref={fileInputRef}
         type="file"
@@ -811,6 +853,8 @@ export default function App() {
         onSimStep={handleSimStep}
         onSimPause={handleSimPause}
         onSimStop={handleSimStop}
+        isMobileDrawerOpen={isMobileDrawerOpen}
+        onToggleMobileDrawer={() => setIsMobileDrawerOpen((o) => !o)}
       />
 
       {activeTab === 'homepage' ? (
@@ -837,6 +881,9 @@ export default function App() {
               else if (def?.placementMode === 'instrument') setActiveMode('instrument');
               else if (def?.placementMode === 'probe') setActiveMode('probe');
               else setActiveMode('component');
+              if (window.innerWidth < 768) {
+                setIsMobileDrawerOpen(false);
+              }
               setStatusMessage(`Selected ${def?.name ?? type} — click on schematic sheet to place`);
             }}
             onOpenPickDevices={() => setIsPickOpen(true)}
@@ -852,6 +899,8 @@ export default function App() {
             viewport={viewport}
             onPanTo={(wx, wy) => setViewport((v) => ({ ...v, panX: wx, panY: wy }))}
             onZoomStepAtCenter={(factor) => zoomAtPoint(factor)}
+            mobileOpen={isMobileDrawerOpen}
+            onCloseMobile={() => setIsMobileDrawerOpen(false)}
           />
 
           <SchematicCanvas

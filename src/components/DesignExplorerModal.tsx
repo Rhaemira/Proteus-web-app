@@ -52,11 +52,11 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
       aria-modal="true"
       aria-labelledby="design-explorer-title"
     >
-      <div className="w-full max-w-[740px] h-[490px] bg-[var(--p-chrome)] border border-[var(--p-border)] proteus-dialog-shadow flex flex-col text-[11px] text-[var(--p-text)]">
-        <div className="px-3 py-1.5 bg-[var(--p-chrome-alt)] border-b border-[var(--p-border)] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[var(--p-accent)]" />
-            <h2 id="design-explorer-title" className="text-[12px] font-semibold text-[var(--p-text)]">
+      <div className="w-full max-w-[740px] max-h-[88vh] h-[490px] bg-[var(--p-chrome)] border border-[var(--p-border)] proteus-dialog-shadow flex flex-col text-[11px] text-[var(--p-text)]">
+        <div className="px-3 py-1.5 bg-[var(--p-chrome-alt)] border-b border-[var(--p-border)] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Layers className="w-4 h-4 text-[var(--p-accent)] shrink-0" />
+            <h2 id="design-explorer-title" className="text-[12px] font-semibold text-[var(--p-text)] truncate">
               Design Explorer — {project.title}
             </h2>
           </div>
@@ -64,18 +64,18 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Design Explorer"
-            className="p-0.5 text-[var(--p-text-muted)] hover:text-[var(--p-text)]"
+            className="p-0.5 text-[var(--p-text-muted)] hover:text-[var(--p-text)] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Sub-tabs */}
-        <div className="px-2 pt-1.5 bg-[var(--p-chrome-alt)] border-b border-[var(--p-border)] flex items-center gap-1">
+        <div className="px-2 pt-1.5 bg-[var(--p-chrome-alt)] border-b border-[var(--p-border)] flex items-center gap-1 overflow-x-auto proteus-no-scrollbar">
           <button
             type="button"
             onClick={() => setTab('parts')}
-            className={`px-3 py-1 border border-b-0 rounded-t-xs flex items-center gap-1.5 font-medium ${
+            className={`px-3 py-1 border border-b-0 rounded-t-xs flex items-center gap-1.5 font-medium whitespace-nowrap ${
               tab === 'parts'
                 ? 'bg-[var(--p-panel)] text-[var(--p-text)] border-[var(--p-border)]'
                 : 'bg-[var(--p-chrome-deep)] text-[var(--p-text-muted)] border-[var(--p-border)]'
@@ -87,7 +87,7 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
           <button
             type="button"
             onClick={() => setTab('nets')}
-            className={`px-3 py-1 border border-b-0 rounded-t-xs flex items-center gap-1.5 font-medium ${
+            className={`px-3 py-1 border border-b-0 rounded-t-xs flex items-center gap-1.5 font-medium whitespace-nowrap ${
               tab === 'nets'
                 ? 'bg-[var(--p-panel)] text-[var(--p-text)] border-[var(--p-border)]'
                 : 'bg-[var(--p-chrome-deep)] text-[var(--p-text-muted)] border-[var(--p-border)]'
@@ -97,7 +97,7 @@ export const DesignExplorerModal: React.FC<DesignExplorerModalProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 bg-[var(--p-panel)] overflow-y-auto p-2">
+        <div className="flex-1 bg-[var(--p-panel)] overflow-auto p-2">
           {tab === 'parts' ? (
             <table className="w-full border-collapse text-left">
               <thead>

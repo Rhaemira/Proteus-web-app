@@ -100,7 +100,7 @@ export const ThemeSelectorPopover: React.FC<ThemeSelectorPopoverProps> = ({
       ref={ref}
       role="menu"
       aria-label="Theme and Appearance Selector"
-      className="absolute right-0 top-full mt-1 w-[340px] bg-[var(--p-chrome)] border border-[var(--p-border)] proteus-dialog-shadow z-50 rounded-xs overflow-hidden"
+      className="fixed sm:absolute right-2 sm:right-0 top-9 sm:top-full sm:mt-1 w-[340px] max-w-[calc(100vw-16px)] bg-[var(--p-chrome)] border border-[var(--p-border)] proteus-dialog-shadow z-50 rounded-xs overflow-hidden"
     >
       {/* Header + Quick Light/Dark Toggle */}
       <div className="px-3 py-2 bg-[var(--p-chrome-alt)] border-b border-[var(--p-border-soft)] flex items-center justify-between gap-2">

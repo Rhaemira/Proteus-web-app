@@ -164,11 +164,21 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
   const panDragRef = useRef<{
     active: boolean;
+    pendingEmptyTouch?: boolean;
     startClientX: number;
     startClientY: number;
     startPanX: number;
     startPanY: number;
   } | null>(null);
+
+  const activePointersRef = useRef<Map<number, { clientX: number; clientY: number }>>(new Map());
+  const pinchRef = useRef<{
+    startDist: number;
+    startZoom: number;
+    midWorldX: number;
+    midWorldY: number;
+  } | null>(null);
+  const mobileAutoFittedRef = useRef(false);
 
   const compDragRef = useRef<{
     id: string;
@@ -183,7 +193,10 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   const spaceHeldRef = useRef(false);
   const lastRightClickRef = useRef<{ time: number; x: number; y: number }>({ time: 0, x: 0, y: 0 });
 
-  // Measure container size without resetting pan/zoom
+  const projectRef = useRef(project);
+  projectRef.current = project;
+
+  // Measure container size without resetting pan/zoom on desktop; auto-fit schematic once on mobile initial load
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -192,12 +205,80 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       const v = viewportRef.current;
       const w = Math.max(200, Math.round(rect.width - 13));
       const h = Math.max(200, Math.round(rect.height - 13));
-      if (v.width !== w || v.height !== h) {
-        onViewportChange({
+      if (window.innerWidth < 768 && !mobileAutoFittedRef.current && rect.width > 100 && rect.height > 100) {
+        mobileAutoFittedRef.current = true;
+        const proj = projectRef.current;
+        if (proj.components.length > 0) {
+          let minX = Infinity;
+          let minY = Infinity;
+          let maxX = -Infinity;
+          let maxY = -Infinity;
+          for (const comp of proj.components) {
+            const b = getComponentBounds(comp);
+            minX = Math.min(minX, b.minX);
+            minY = Math.min(minY, b.minY);
+            maxX = Math.max(maxX, b.maxX);
+            maxY = Math.max(maxY, b.maxY);
+          }
+          for (const wire of proj.wires) {
+            for (const pt of wire.points) {
+              minX = Math.min(minX, pt.x);
+              minY = Math.min(minY, pt.y);
+              maxX = Math.max(maxX, pt.x);
+              maxY = Math.max(maxY, pt.y);
+            }
+          }
+          const spanW = Math.max(1200, maxX - minX + 600);
+          const spanH = Math.max(900, maxY - minY + 600);
+          const fitZoom = Math.max(
+            MIN_ZOOM,
+            Math.min(
+              (w - 20) / (spanW * BASE_PX_PER_THOU),
+              (h - 20) / (spanH * BASE_PX_PER_THOU),
+              0.78
+            )
+          );
+          const clamped = clampPan((minX + maxX) / 2, (minY + maxY) / 2);
+          const next = {
+            ...v,
+            width: w,
+            height: h,
+            panX: clamped.panX,
+            panY: clamped.panY,
+            zoom: fitZoom,
+          };
+          viewportRef.current = next;
+          onViewportChange(next);
+          return;
+        }
+        const sheetFit = Math.max(
+          MIN_ZOOM,
+          Math.min(
+            (w - 20) / (SHEET_HALF_W * 2 * BASE_PX_PER_THOU),
+            (h - 20) / (SHEET_HALF_H * 2 * BASE_PX_PER_THOU),
+            0.78
+          )
+        );
+        const next = {
           ...v,
           width: w,
           height: h,
-        });
+          panX: 0,
+          panY: 0,
+          zoom: sheetFit,
+        };
+        viewportRef.current = next;
+        onViewportChange(next);
+        return;
+      }
+      if (v.width !== w || v.height !== h) {
+        const next = {
+          ...v,
+          width: w,
+          height: h,
+        };
+        viewportRef.current = next;
+        onViewportChange(next);
       }
     };
     updateSize();
@@ -1611,6 +1692,34 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    }
+
+    if (pinchRef.current && activePointersRef.current.size >= 2 && canvas) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.max(10, Math.hypot(pts[1].clientX - pts[0].clientX, pts[1].clientY - pts[0].clientY));
+      const rect = canvas.getBoundingClientRect();
+      const midX = (pts[0].clientX + pts[1].clientX) / 2 - rect.left;
+      const midY = (pts[0].clientY + pts[1].clientY) / 2 - rect.top;
+      const nextZoom = Math.max(
+        MIN_ZOOM,
+        Math.min(MAX_ZOOM, pinchRef.current.startZoom * (dist / pinchRef.current.startDist))
+      );
+      const newScale = BASE_PX_PER_THOU * nextZoom;
+      const clamped = clampPan(
+        pinchRef.current.midWorldX - (midX - rect.width / 2) / newScale,
+        pinchRef.current.midWorldY - (midY - rect.height / 2) / newScale
+      );
+      onViewportChange({
+        ...viewportRef.current,
+        zoom: nextZoom,
+        panX: clamped.panX,
+        panY: clamped.panY,
+      });
+      return;
+    }
+
     if (canvas) {
       const rect = canvas.getBoundingClientRect();
       onPointerCanvasPos?.({ x: e.clientX - rect.left, y: e.clientY - rect.top });
@@ -1625,13 +1734,24 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       return;
     }
 
+    if (panDragRef.current?.pendingEmptyTouch && !panDragRef.current.active) {
+      const movedPx = Math.hypot(
+        e.clientX - panDragRef.current.startClientX,
+        e.clientY - panDragRef.current.startClientY
+      );
+      if (movedPx >= 5) {
+        panDragRef.current.active = true;
+      }
+    }
+
     if (panDragRef.current?.active) {
-      const scale = BASE_PX_PER_THOU * viewport.zoom;
+      const v = viewportRef.current;
+      const scale = BASE_PX_PER_THOU * v.zoom;
       const dx = (e.clientX - panDragRef.current.startClientX) / scale;
       const dy = (e.clientY - panDragRef.current.startClientY) / scale;
       const clamped = clampPan(panDragRef.current.startPanX - dx, panDragRef.current.startPanY - dy);
       onViewportChange({
-        ...viewport,
+        ...v,
         panX: clamped.panX,
         panY: clamped.panY,
       });
@@ -1651,6 +1771,12 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         compDragRef.current.moved = true;
         onMoveComponent(prev.id, nx, ny, prev.x, prev.y);
       }
+      return;
+    }
+
+    if (e.pointerType === 'touch') {
+      setHoveredPin(null);
+      setHoveredInteractive(null);
       return;
     }
 
@@ -1677,6 +1803,28 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     setContextMenu(null);
+    activePointersRef.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+
+    // 2-finger pinch-to-zoom & pan on touchscreens
+    if (activePointersRef.current.size === 2 && canvasRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const rect = canvasRef.current.getBoundingClientRect();
+      const midX = (pts[0].clientX + pts[1].clientX) / 2 - rect.left;
+      const midY = (pts[0].clientY + pts[1].clientY) / 2 - rect.top;
+      const v = viewportRef.current;
+      const scale = BASE_PX_PER_THOU * v.zoom;
+      pinchRef.current = {
+        startDist: Math.max(10, Math.hypot(pts[1].clientX - pts[0].clientX, pts[1].clientY - pts[0].clientY)),
+        startZoom: v.zoom,
+        midWorldX: (midX - rect.width / 2) / scale + v.panX,
+        midWorldY: (midY - rect.height / 2) / scale + v.panY,
+      };
+      panDragRef.current = null;
+      compDragRef.current = null;
+      buttonHeldRef.current = null;
+      setZoomBox(null);
+      return;
+    }
 
     // Middle click, Space+Left click, or Pan tool -> Pan sheet
     if (e.button === 1 || (e.button === 0 && (spaceHeldRef.current || activeMode === 'pan'))) {
@@ -1881,9 +2029,29 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     }
 
     onSelectIds([]);
+
+    // On touchscreens, dragging empty canvas in Selection mode pans the schematic smoothly
+    if (e.pointerType === 'touch' && activeMode === 'selection') {
+      panDragRef.current = {
+        active: false,
+        pendingEmptyTouch: true,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startPanX: viewport.panX,
+        startPanY: viewport.panY,
+      };
+    }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+    if (e.pointerType === 'touch') {
+      setHoveredPin(null);
+      setHoveredInteractive(null);
+    }
     if (zoomBox) {
       const canvas = canvasRef.current;
       const dx = Math.abs(zoomBox.current.x - zoomBox.start.x);
@@ -2004,6 +2172,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         onPointerMove={handlePointerMove}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         onPointerLeave={() => {
           onPointerCanvasPos?.(null);
           setHoveredPin(null);
@@ -2011,13 +2180,13 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         }}
         onDoubleClick={handleDoubleClick}
         onContextMenu={(e) => e.preventDefault()}
-        className={`block ${cursorClass}`}
+        className={`block touch-none ${cursorClass}`}
         style={{ width: 'calc(100% - 13px)', height: 'calc(100% - 13px)' }}
       />
 
       {/* Subtle contextual hover pill for discoverability */}
       {hoverHint && !contextMenu && !inlinePrompt && (
-        <div className="absolute top-2 left-2 px-2 py-0.5 bg-[var(--p-chrome)]/95 border border-[var(--p-border)] text-[10.5px] font-mono-tabular text-[var(--p-text)] shadow-sm pointer-events-none z-20 rounded-xs">
+        <div className="hidden md:block absolute top-2 left-2 px-2 py-0.5 bg-[var(--p-chrome)]/95 border border-[var(--p-border)] text-[10.5px] font-mono-tabular text-[var(--p-text)] shadow-sm pointer-events-none z-20 rounded-xs">
           {hoverHint}
         </div>
       )}
@@ -2037,7 +2206,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
       {/* Classic Proteus Bottom Horizontal Scrollbar */}
       <div
-        className="absolute left-0 right-[13px] bottom-0 h-[13px] bg-[var(--p-scrollbar-track)] border-t border-[var(--p-border)] select-none z-10"
+        className="absolute left-0 right-[13px] bottom-0 h-[13px] bg-[var(--p-scrollbar-track)] border-t border-[var(--p-border)] select-none touch-none z-10"
         onPointerDown={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           const rel = (e.clientX - rect.left) / rect.width;
@@ -2069,7 +2238,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
       {/* Classic Proteus Right Vertical Scrollbar */}
       <div
-        className="absolute top-0 bottom-[13px] right-0 w-[13px] bg-[var(--p-scrollbar-track)] border-l border-[var(--p-border)] select-none z-10"
+        className="absolute top-0 bottom-[13px] right-0 w-[13px] bg-[var(--p-scrollbar-track)] border-l border-[var(--p-border)] select-none touch-none z-10"
         onPointerDown={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           const rel = (e.clientY - rect.top) / rect.height;

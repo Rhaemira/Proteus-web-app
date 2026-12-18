@@ -229,9 +229,9 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-3 grid grid-cols-12 gap-3 text-[11px]">
+        <div className="p-2.5 sm:p-3 grid grid-cols-1 md:grid-cols-12 gap-3 text-[11px]">
           {/* Left Column: Keywords + Match Whole Words + Category + Sub-category + Manufacturer */}
-          <div className="col-span-3 flex flex-col gap-2">
+          <div className="md:col-span-3 flex flex-col gap-2">
             <div>
               <label htmlFor="pick-keywords" className="block font-semibold text-[var(--p-text)] mb-1">
                 Keywords:
@@ -266,7 +266,7 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
             <div className="flex flex-col">
               <div className="font-semibold text-[var(--p-text)] mb-0.5">Category:</div>
               <div
-                className="bg-[var(--p-panel)] border border-[var(--p-border)] h-[168px] overflow-y-auto p-0.5"
+                className="bg-[var(--p-panel)] border border-[var(--p-border)] h-[112px] md:h-[168px] overflow-y-auto p-0.5"
                 role="listbox"
                 aria-label="Device Categories"
               >
@@ -347,12 +347,12 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
           </div>
 
           {/* Middle Column: Results Table */}
-          <div className="col-span-5 flex flex-col">
+          <div className="md:col-span-5 flex flex-col">
             <div className="flex items-center justify-between mb-1">
               <span className="font-semibold text-[var(--p-text)]">Results ({filteredDevices.length}):</span>
-              <span className="text-[10px] text-[var(--p-text-muted)]">Double-click to add</span>
+              <span className="text-[10px] text-[var(--p-text-muted)]">Double-click or OK to add</span>
             </div>
-            <div className="bg-[var(--p-panel)] border border-[var(--p-border)] h-[396px] overflow-y-auto">
+            <div className="bg-[var(--p-panel)] border border-[var(--p-border)] h-[210px] md:h-[396px] overflow-y-auto">
               <table className="w-full table-fixed border-collapse text-[11px]">
                 <thead className="bg-[var(--p-chrome-alt)] sticky top-0 border-b border-[var(--p-border)] text-[var(--p-text)]">
                   <tr>
@@ -395,14 +395,14 @@ export const PickDevicesModal: React.FC<PickDevicesModalProps> = ({
           </div>
 
           {/* Right Column: Schematic Model & PCB Preview */}
-          <div className="col-span-4 flex flex-col gap-2">
+          <div className="md:col-span-4 flex flex-col gap-2">
             <div>
               <div className="font-semibold text-[var(--p-text)] mb-1">
                 {selectedDevice ? `${selectedDevice.name} Preview:` : 'Schematic Preview:'}
               </div>
               <div
                 style={{ backgroundColor: theme.canvas.sheetBg }}
-                className="border border-[var(--p-border)] h-[196px] flex flex-col overflow-hidden"
+                className="border border-[var(--p-border)] h-[140px] md:h-[196px] flex flex-col overflow-hidden"
               >
                 {selectedDevice ? (
                   <>

@@ -78,7 +78,7 @@ export const ModeToolbar: React.FC<ModeToolbarProps> = ({ activeMode, onModeChan
   return (
     <aside
       aria-label="Mode Selection Toolbar"
-      className="w-9 shrink-0 bg-[var(--p-chrome)] border-r border-[var(--p-border)] flex flex-col items-center py-1.5 gap-1 z-20"
+      className="w-9 shrink-0 bg-[var(--p-chrome)] border-r border-[var(--p-border)] flex flex-col items-center py-1.5 gap-1 z-20 overflow-y-auto proteus-no-scrollbar"
     >
       {MODES.map((m) => (
         <button
@@ -88,7 +88,7 @@ export const ModeToolbar: React.FC<ModeToolbarProps> = ({ activeMode, onModeChan
           title={`${m.label} (${m.shortcut})`}
           aria-label={m.label}
           aria-pressed={activeMode === m.id}
-          className={`proteus-tool-btn w-7 h-7 flex items-center justify-center rounded-xs ${
+          className={`proteus-tool-btn w-7 h-7 shrink-0 flex items-center justify-center rounded-xs ${
             activeMode === m.id ? 'active text-[var(--p-accent)]' : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
           }`}
         >

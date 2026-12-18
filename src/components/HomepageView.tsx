@@ -23,19 +23,19 @@ export const HomepageView: React.FC<HomepageViewProps> = ({
   const isDark = theme.mode === 'dark';
 
   return (
-    <main className="flex-1 bg-[var(--p-workspace)] overflow-y-auto p-6">
-      <div className="max-w-[960px] mx-auto space-y-5">
+    <main className="flex-1 bg-[var(--p-workspace)] overflow-y-auto p-3 md:p-6">
+      <div className="max-w-[960px] mx-auto space-y-4 md:space-y-5">
         {/* Authentic Proteus 8 Start Banner */}
-        <div className="bg-[var(--p-panel)] border border-[var(--p-border)] p-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center justify-center w-8 h-8 bg-[var(--p-accent)] text-white font-bold text-sm rounded-xs">
+        <div className="bg-[var(--p-panel)] border border-[var(--p-border)] p-3.5 md:p-5 flex flex-wrap items-center justify-between gap-3 md:gap-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex items-center justify-center w-8 h-8 shrink-0 bg-[var(--p-accent)] text-white font-bold text-sm rounded-xs">
               P8
             </span>
-            <div>
-              <h1 className="text-[20px] font-bold text-[var(--p-text)] leading-tight">
+            <div className="min-w-0">
+              <h1 className="text-[17px] md:text-[20px] font-bold text-[var(--p-text)] leading-tight">
                 Proteus 8 Professional
               </h1>
-              <p className="text-[12px] text-[var(--p-text-muted)]">
+              <p className="text-[11.5px] md:text-[12px] text-[var(--p-text-muted)]">
                 ISIS Schematic Capture &amp; Digital Logic Simulation Suite
               </p>
             </div>
@@ -44,10 +44,10 @@ export const HomepageView: React.FC<HomepageViewProps> = ({
           <button
             type="button"
             onClick={onOpenSchematic}
-            className="px-4 py-2 bg-[var(--p-accent)] text-white text-[12px] font-semibold rounded-xs hover:opacity-90 flex items-center gap-2 whitespace-nowrap"
+            className="w-full sm:w-auto px-4 py-2 bg-[var(--p-accent)] text-white text-[12px] font-semibold rounded-xs hover:opacity-90 flex items-center justify-center gap-2 min-w-0"
           >
-            <Layers className="w-4 h-4" />
-            Return to Schematic ({currentTitle})
+            <Layers className="w-4 h-4 shrink-0" />
+            <span className="truncate">Return to Schematic ({currentTitle})</span>
           </button>
         </div>
 
@@ -158,8 +158,8 @@ export const HomepageView: React.FC<HomepageViewProps> = ({
               {SAMPLE_CIRCUITS.map((sample) => {
                 const isActive = currentTitle === sample.project.title;
                 return (
-                  <div key={sample.id} className="py-2.5 flex items-center justify-between gap-4">
-                    <div>
+                  <div key={sample.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
+                    <div className="min-w-0">
                       <div className={`text-[12px] font-semibold ${isDark ? 'text-sky-400' : 'text-[#000080]'}`}>
                         {sample.name}
                       </div>
@@ -168,7 +168,7 @@ export const HomepageView: React.FC<HomepageViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onLoadSample(sample)}
-                      className={`px-3 py-1 border text-[11px] font-medium whitespace-nowrap ${
+                      className={`self-start sm:self-auto shrink-0 px-3 py-1 border text-[11px] font-medium whitespace-nowrap ${
                         isActive
                           ? 'bg-[var(--p-accent-soft)] border-[var(--p-accent-border)] text-[var(--p-text)]'
                           : 'bg-[var(--p-panel-subtle)] border-[var(--p-border)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] text-[var(--p-text)]'

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from 'lucide-react';
+import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, X } from 'lucide-react';
 import { DEVICE_MAP } from '../data/deviceLibrary';
 import { PlacedComponent, Rotation, ToolMode, Wire } from '../types/proteus';
 import { getComponentBounds, SHEET_HALF_H, SHEET_HALF_W } from '../utils/geometry';
@@ -24,6 +24,8 @@ interface LeftSidebarProps {
   viewport: { panX: number; panY: number; zoom: number; width: number; height: number };
   onPanTo: (worldX: number, worldY: number) => void;
   onZoomStepAtCenter?: (factor: number) => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
@@ -44,6 +46,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   viewport,
   onPanTo,
   onZoomStepAtCenter,
+  mobileOpen = false,
+  onCloseMobile,
 }) => {
   const { theme } = useTheme();
   const overviewRef = useRef<HTMLCanvasElement>(null);
@@ -266,54 +270,76 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const activeDef = activeDeviceType ? DEVICE_MAP[activeDeviceType] : null;
 
   return (
-    <aside
-      aria-label="Overview and Object Selector"
-      className="w-[196px] shrink-0 bg-[var(--p-chrome)] border-r border-[var(--p-border)] flex flex-col overflow-hidden z-10"
-    >
-      {/* Authentic Proteus 8 Sunken Overview Window */}
-      <div className="p-1 border-b border-[var(--p-border)] bg-[var(--p-chrome-alt)]">
+    <>
+      {mobileOpen && (
         <div
-          className="border border-[var(--p-border)] shadow-[inset_1px_1px_2px_rgba(0,0,0,0.18)]"
-          style={{ backgroundColor: theme.canvas.sheetBg }}
-        >
-          <canvas
-            ref={overviewRef}
-            onPointerDown={handleOverviewPointerDown}
-            onPointerMove={handleOverviewPointerMove}
-            onPointerUp={() => {
-              dragStateRef.current.active = false;
-            }}
-            className="w-full h-[124px] block cursor-move"
-            title="Overview Window — Click or drag green box to pan, scroll to zoom"
-            aria-label="Overview Window"
-          />
+          onClick={onCloseMobile}
+          aria-hidden="true"
+          className="md:hidden fixed inset-0 bg-black/35 z-30"
+        />
+      )}
+      <aside
+        aria-label="Overview and Object Selector"
+        className={`${
+          mobileOpen
+            ? 'fixed top-[92px] bottom-10 left-9 z-40 flex w-[228px] shadow-2xl'
+            : 'hidden'
+        } md:static md:top-auto md:bottom-auto md:left-auto md:flex md:w-[196px] md:shadow-none md:z-10 shrink-0 bg-[var(--p-chrome)] border-r border-[var(--p-border)] flex-col overflow-hidden`}
+      >
+        {/* Authentic Proteus 8 Sunken Overview Window */}
+        <div className="p-1 border-b border-[var(--p-border)] bg-[var(--p-chrome-alt)]">
+          <div
+            className="border border-[var(--p-border)] shadow-[inset_1px_1px_2px_rgba(0,0,0,0.18)]"
+            style={{ backgroundColor: theme.canvas.sheetBg }}
+          >
+            <canvas
+              ref={overviewRef}
+              onPointerDown={handleOverviewPointerDown}
+              onPointerMove={handleOverviewPointerMove}
+              onPointerUp={() => {
+                dragStateRef.current.active = false;
+              }}
+              className="w-full h-[112px] md:h-[124px] block cursor-move touch-none"
+              title="Overview Window — Click or drag green box to pan, scroll to zoom"
+              aria-label="Overview Window"
+            />
+          </div>
         </div>
-      </div>
 
-      {/* Authentic Proteus [P] [L] DEVICES Bar */}
-      <div className="px-1.5 py-1 flex items-center gap-1.5 border-b border-[var(--p-border)] bg-[var(--p-chrome-alt)]">
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={onOpenPickDevices}
-            title="Pick Devices from Library (P)"
-            aria-label="Pick Devices P"
-            className="w-5 h-5 bg-[var(--p-panel)] border border-[var(--p-border)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] text-[10px] font-bold text-[var(--p-accent)] flex items-center justify-center rounded-xs"
-          >
-            P
-          </button>
-          <button
-            type="button"
-            onClick={onOpenPickDevices}
-            title="Browse Component Libraries"
-            aria-label="Browse Libraries L"
-            className="w-5 h-5 bg-[var(--p-panel)] border border-[var(--p-border)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] text-[10px] font-bold text-[var(--p-text)] flex items-center justify-center rounded-xs"
-          >
-            L
-          </button>
+        {/* Authentic Proteus [P] [L] DEVICES Bar */}
+        <div className="px-1.5 py-1 flex items-center gap-1.5 border-b border-[var(--p-border)] bg-[var(--p-chrome-alt)]">
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={onOpenPickDevices}
+              title="Pick Devices from Library (P)"
+              aria-label="Pick Devices P"
+              className="w-6 h-6 md:w-5 md:h-5 bg-[var(--p-panel)] border border-[var(--p-border)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] text-[10px] font-bold text-[var(--p-accent)] flex items-center justify-center rounded-xs"
+            >
+              P
+            </button>
+            <button
+              type="button"
+              onClick={onOpenPickDevices}
+              title="Browse Component Libraries"
+              aria-label="Browse Libraries L"
+              className="w-6 h-6 md:w-5 md:h-5 bg-[var(--p-panel)] border border-[var(--p-border)] hover:bg-[var(--p-accent-hover)] hover:border-[var(--p-accent-border)] text-[10px] font-bold text-[var(--p-text)] flex items-center justify-center rounded-xs"
+            >
+              L
+            </button>
+          </div>
+          <span className="text-[11px] font-bold text-[var(--p-text)] tracking-tight flex-1 truncate">{listTitle}</span>
+          {onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Close Devices Drawer"
+              className="md:hidden p-1 text-[var(--p-text-muted)] hover:text-[var(--p-text)]"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
-        <span className="text-[11px] font-bold text-[var(--p-text)] tracking-tight">{listTitle}</span>
-      </div>
 
       {/* Object Selector List */}
       <div
@@ -416,6 +442,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           <FlipVertical2 className="w-3.5 h-3.5" />
         </button>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 };
