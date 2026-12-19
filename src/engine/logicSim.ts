@@ -464,6 +464,9 @@ export function stepSimulation(
       '74LS76',
       '7476',
       '7473',
+      '74106',
+      '74107',
+      '74109',
       'D_FF',
       '74LS93',
       '74LS90',
@@ -732,14 +735,18 @@ export function stepSimulation(
           }
           case '74LS76':
           case '7476':
-          case '7473': {
+          case '7473':
+          case '74106':
+          case '74107':
+          case '74109': {
             const mem = componentMemory[comp.id];
             if (mem.q === undefined) {
               mem.q = 0;
               mem.qn = 1;
             }
             if (allowAsyncFfClear) {
-              const pre = comp.deviceType === '7473' ? 1 : getIn('PRE');
+              const noPre = comp.deviceType === '7473' || comp.deviceType === '74107';
+              const pre = noPre ? 1 : getIn('PRE');
               const clr = getIn('CLR');
               if (pre === 0 && clr === 0) {
                 mem.q = 1;
@@ -1303,9 +1310,14 @@ export function stepSimulation(
       } else if (
         comp.deviceType === '74LS76' ||
         comp.deviceType === '7476' ||
-        comp.deviceType === '7473'
+        comp.deviceType === '7473' ||
+        comp.deviceType === '74106' ||
+        comp.deviceType === '74107' ||
+        comp.deviceType === '74109'
       ) {
-        const pre = comp.deviceType === '7473' ? 1 : readIn('PRE');
+        const noPre = comp.deviceType === '7473' || comp.deviceType === '74107';
+        const is74109 = comp.deviceType === '74109';
+        const pre = noPre ? 1 : readIn('PRE');
         const clr = readIn('CLR');
         if (pre === 0 && clr === 0) {
           mem.q = 1;
@@ -1320,11 +1332,23 @@ export function stepSimulation(
           const clkNow = readIn('CLK');
           const clkBefore = prevIn('CLK');
           const currentQ = mem.q ?? 0;
-          if (clkBefore === 1 && clkNow === 0) {
+          const activeEdge = is74109
+            ? clkBefore === 0 && clkNow === 1
+            : clkBefore === 1 && clkNow === 0;
+          if (activeEdge) {
             const jRaw = readIn('J');
-            const kRaw = readIn('K');
             const j = jRaw === 1 || jRaw === 'Z' ? 1 : 0;
-            const k = kRaw === 1 || kRaw === 'Z' ? 1 : 0;
+            // 74109 has active-low ~K input (KN): K_eff = NOT(~K); open TTL input floats HIGH (1) -> K_eff = 0
+            const k = is74109
+              ? (() => {
+                  const knRaw = readIn('KN');
+                  const kn = knRaw === 1 || knRaw === 'Z' ? 1 : 0;
+                  return kn === 0 ? 1 : 0;
+                })()
+              : (() => {
+                  const kRaw = readIn('K');
+                  return kRaw === 1 || kRaw === 'Z' ? 1 : 0;
+                })();
             let nextQ = currentQ;
             if (j === 1 && k === 0) nextQ = 1;
             else if (j === 0 && k === 1) nextQ = 0;

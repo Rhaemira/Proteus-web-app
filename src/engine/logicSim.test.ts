@@ -15,6 +15,8 @@ import {
   COUNTER_7SEG_SAMPLE,
   DECODER_74138_74155_SAMPLE,
   ENCODER_74147_LAB2_SAMPLE,
+  EXP7_3BIT_DOWN_UP_74107_74109_SAMPLE,
+  EXP7_BCD_AND_MOD12_74106_74107_SAMPLE,
   FLIPFLOP_D_6NAND_EDGE_LAB2_SAMPLE,
   FLIPFLOP_D_CLOCKED_SHIFT_LAB2_SAMPLE,
   FLIPFLOP_JK_7410_LAB3_SAMPLE,
@@ -1073,4 +1075,142 @@ test('7473 Dual JKFF (~CLR) and 7492 Divide-by-12 Counter operate accurately', (
   snap = stepSimulation(comps, wires, [], [], snap, 50);
   assert.equal(snap.pinLevels[pinKey('u73', 'Q')], 0, '7473 ~CLR=0 must asynchronously clear Q');
 });
+
+test('74109 Positive-Edge J-~K Flip-Flop obeys full truth table and async ~PR/~CLR', () => {
+  const comps: PlacedComponent[] = [
+    { id: 'j', deviceType: 'LOGICSTATE', reference: 'J', value: 'J', x: -1200, y: -200, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'clk', deviceType: 'LOGICSTATE', reference: 'CLK', value: 'CLK', x: -1200, y: 0, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 0 } },
+    { id: 'kn', deviceType: 'LOGICSTATE', reference: '~K', value: '~K', x: -1200, y: 200, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'pr', deviceType: 'LOGICSTATE', reference: '~PR', value: '~PR', x: 0, y: -1000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'clr', deviceType: 'LOGICSTATE', reference: '~CLR', value: '~CLR', x: 0, y: 1000, rotation: 0, mirrorX: false, mirrorY: false, state: { logicValue: 1 } },
+    { id: 'u109', deviceType: '74109', reference: 'U1', value: '74109', x: 0, y: 0, rotation: 0, mirrorX: false, mirrorY: false },
+  ];
+  const wires = [
+    { id: 'w1', points: [{ x: -900, y: -200 }, { x: -600, y: -200 }] },
+    { id: 'w2', points: [{ x: -900, y: 0 }, { x: -600, y: 0 }] },
+    { id: 'w3', points: [{ x: -900, y: 200 }, { x: -600, y: 200 }] },
+    { id: 'w4', points: [{ x: 300, y: -1000 }, { x: 0, y: -1000 }, { x: 0, y: -600 }] },
+    { id: 'w5', points: [{ x: 300, y: 1000 }, { x: 0, y: 1000 }, { x: 0, y: 600 }] },
+  ];
+  const setPin = (id: string, v: 0 | 1) => {
+    comps.find((c) => c.id === id)!.state = { logicValue: v };
+  };
+  let snap = stepSimulation(comps, wires, [], [], null, 50);
+  const pulse = (jVal: 0 | 1, knVal: 0 | 1) => {
+    setPin('j', jVal);
+    setPin('kn', knVal);
+    setPin('clk', 0);
+    snap = stepSimulation(comps, wires, [], [], snap, 50);
+    setPin('clk', 1); // rising edge triggers 74109
+    snap = stepSimulation(comps, wires, [], [], snap, 50);
+    return snap.pinLevels[pinKey('u109', 'Q')];
+  };
+
+  // J=1, ~K=1 -> SET (1)
+  assert.equal(pulse(1, 1), 1, '74109 J=1, ~K=1 must SET Q=1');
+  // J=0, ~K=1 -> HOLD (1)
+  assert.equal(pulse(0, 1), 1, '74109 J=0, ~K=1 must HOLD Q=1');
+  // J=1, ~K=0 -> TOGGLE (1 -> 0)
+  assert.equal(pulse(1, 0), 0, '74109 J=1, ~K=0 must TOGGLE 1->0');
+  // J=1, ~K=0 -> TOGGLE (0 -> 1)
+  assert.equal(pulse(1, 0), 1, '74109 J=1, ~K=0 must TOGGLE 0->1');
+  // J=0, ~K=0 -> RESET (0)
+  assert.equal(pulse(0, 0), 0, '74109 J=0, ~K=0 must RESET Q=0');
+  // Async ~PR=0 sets immediately even when CLK is low
+  setPin('clk', 0);
+  setPin('pr', 0);
+  snap = stepSimulation(comps, wires, [], [], snap, 50);
+  assert.equal(snap.pinLevels[pinKey('u109', 'Q')], 1, '74109 ~PR=0 must preset Q=1');
+  // Async ~CLR=0 clears immediately
+  setPin('pr', 1);
+  setPin('clr', 0);
+  snap = stepSimulation(comps, wires, [], [], snap, 50);
+  assert.equal(snap.pinLevels[pinKey('u109', 'Q')], 0, '74109 ~CLR=0 must clear Q=0');
+});
+
+test('Exp 7 (IMG_20261219_074908): 3-Bit Async Down (74107) & Up (74109) Counters + Oscilloscope channels', () => {
+  const proj = cloneProject(EXP7_3BIT_DOWN_UP_74107_74109_SAMPLE);
+  const readVal = (s: ReturnType<typeof stepSimulation>, ids: [string, string, string]) =>
+    (s.pinLevels[pinKey(ids[0], 'IN')] === 1 ? 1 : 0) |
+    (s.pinLevels[pinKey(ids[1], 'IN')] === 1 ? 2 : 0) |
+    (s.pinLevels[pinKey(ids[2], 'IN')] === 1 ? 4 : 0);
+
+  // 2Hz CLOCK -> 250ms steps hit HIGH (0), LOW (250), HIGH (500), ...
+  let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 0);
+  const downSeq: number[] = [readVal(snap, ['e7d-pq0', 'e7d-pq1', 'e7d-pq2'])];
+  const upSeq: number[] = [readVal(snap, ['e7u-pq0', 'e7u-pq1', 'e7u-pq2'])];
+
+  for (let i = 0; i < 16; i++) {
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 250);
+    if (i % 2 === 0) {
+      // Falling edge just triggered 74107 (DOWN)
+      downSeq.push(readVal(snap, ['e7d-pq0', 'e7d-pq1', 'e7d-pq2']));
+    } else {
+      // Rising edge just triggered 74109 (UP)
+      upSeq.push(readVal(snap, ['e7u-pq0', 'e7u-pq1', 'e7u-pq2']));
+    }
+  }
+
+  assert.deepEqual(downSeq, [0, 7, 6, 5, 4, 3, 2, 1, 0], '74107 3-bit down counter must count 0->7->6->...->0');
+  assert.deepEqual(upSeq, [0, 1, 2, 3, 4, 5, 6, 7, 0], '74109 3-bit up counter must count 0->1->2->...->7->0');
+
+  // Verify Oscilloscope channels A..D are wired cleanly via wire labels
+  assert.equal(snap.pinLevels[pinKey('e7d-osc', 'A')], snap.pinLevels[pinKey('e7d-clk', 'OUT')]);
+  assert.equal(snap.pinLevels[pinKey('e7d-osc', 'B')], snap.pinLevels[pinKey('e7d-pq0', 'IN')]);
+  assert.equal(snap.pinLevels[pinKey('e7d-osc', 'C')], snap.pinLevels[pinKey('e7d-pq1', 'IN')]);
+  assert.equal(snap.pinLevels[pinKey('e7d-osc', 'D')], snap.pinLevels[pinKey('e7d-pq2', 'IN')]);
+  assert.equal(snap.pinLevels[pinKey('e7u-osc', 'A')], snap.pinLevels[pinKey('e7u-clk', 'OUT')]);
+  assert.equal(snap.pinLevels[pinKey('e7u-osc', 'B')], snap.pinLevels[pinKey('e7u-pq0', 'IN')]);
+  assert.equal(snap.pinLevels[pinKey('e7u-osc', 'C')], snap.pinLevels[pinKey('e7u-pq1', 'IN')]);
+  assert.equal(snap.pinLevels[pinKey('e7u-osc', 'D')], snap.pinLevels[pinKey('e7u-pq2', 'IN')]);
+});
+
+test('Exp 7 (Q2 & Exp 2): BCD (74107+7400) counts 0..9 & Mod-12 (74106+7400) counts 0..11 with ÷2, ÷4, ÷12 dividers', () => {
+  const proj = cloneProject(EXP7_BCD_AND_MOD12_74106_74107_SAMPLE);
+  const readNibble = (s: ReturnType<typeof stepSimulation>, ids: [string, string, string, string]) =>
+    (s.pinLevels[pinKey(ids[0], 'IN')] === 1 ? 1 : 0) |
+    (s.pinLevels[pinKey(ids[1], 'IN')] === 1 ? 2 : 0) |
+    (s.pinLevels[pinKey(ids[2], 'IN')] === 1 ? 4 : 0) |
+    (s.pinLevels[pinKey(ids[3], 'IN')] === 1 ? 8 : 0);
+
+  let snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, null, 0);
+  const bcdSeq: number[] = [readNibble(snap, ['e7b-pq0', 'e7b-pq1', 'e7b-pq2', 'e7b-pq3'])];
+  const m12Seq: number[] = [readNibble(snap, ['e7m-pq0', 'e7m-pq1', 'e7m-pq2', 'e7m-pq3'])];
+
+  for (let i = 0; i < 24; i++) {
+    snap = stepSimulation(proj.components, proj.wires, proj.junctions, proj.wireLabels, snap, 250);
+    if (i % 2 === 0) {
+      bcdSeq.push(readNibble(snap, ['e7b-pq0', 'e7b-pq1', 'e7b-pq2', 'e7b-pq3']));
+      m12Seq.push(readNibble(snap, ['e7m-pq0', 'e7m-pq1', 'e7m-pq2', 'e7m-pq3']));
+    }
+  }
+
+  assert.deepEqual(bcdSeq, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2], 'BCD (74107+7400) must count 0..9 and wrap to 0');
+  assert.deepEqual(m12Seq, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0], 'Mod-12 (74106+7400) must count 0..11 and wrap to 0');
+
+  // Verify rising-edge counts across one full 12-clock cycle -> ÷2 (6), ÷4 (3), ÷12 (1), ÷12 (1)
+  const risingEdges = (bitMask: number) => {
+    let edges = 0;
+    for (let i = 0; i < 12; i++) {
+      const prev = (m12Seq[i] & bitMask) !== 0 ? 1 : 0;
+      const curr = (m12Seq[i + 1] & bitMask) !== 0 ? 1 : 0;
+      if (prev === 0 && curr === 1) edges++;
+    }
+    return edges;
+  };
+  assert.equal(risingEdges(1), 6, 'Q1 (LSB) divides by 2 (6 pulses per 12 clocks)');
+  assert.equal(risingEdges(2), 3, 'Q2 divides by 4 (3 pulses per 12 clocks)');
+  assert.equal(risingEdges(4), 1, 'Q3 divides by 12 (1 pulse per 12 clocks)');
+  assert.equal(risingEdges(8), 1, 'Q4 (MSB) divides by 12 (1 pulse per 12 clocks)');
+
+  // Verify Logic Analyser & Oscilloscope connections
+  assert.equal(snap.pinLevels[pinKey('e7m-la', 'A0')], snap.pinLevels[pinKey('e7m-clk', 'OUT')]);
+  assert.equal(snap.pinLevels[pinKey('e7m-la', 'A1')], snap.pinLevels[pinKey('e7m-pq0', 'IN')]);
+  assert.equal(snap.pinLevels[pinKey('e7m-la', 'A2')], snap.pinLevels[pinKey('e7m-pq1', 'IN')]);
+  assert.equal(snap.pinLevels[pinKey('e7m-la', 'A3')], snap.pinLevels[pinKey('e7m-pq2', 'IN')]);
+  assert.equal(snap.pinLevels[pinKey('e7m-la', 'A4')], snap.pinLevels[pinKey('e7m-pq3', 'IN')]);
+  assert.equal(snap.pinLevels[pinKey('e7b-osc', 'A')], snap.pinLevels[pinKey('e7m-clk', 'OUT')]);
+  assert.equal(snap.pinLevels[pinKey('e7b-osc', 'D')], snap.pinLevels[pinKey('e7m-pq3', 'IN')]);
+});
+
 
